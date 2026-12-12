@@ -1,0 +1,20 @@
+# System files
+.sf
+.vscode/
+.DS_Store
+.github
+
+# Java / Spring Boot
+backend/target/
+*.class
+*.log
+backend/uploads/
+backend/backups/
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# Environment variables
+.env
