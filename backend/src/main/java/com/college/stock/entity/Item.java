@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Item {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,7 +29,7 @@ public class Item {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 0)
     private BigDecimal quantity = BigDecimal.ZERO;
 
     @Column(nullable = false)
@@ -37,7 +38,7 @@ public class Item {
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice = BigDecimal.ZERO;
 
-    @Column(name = "minimum_stock", nullable = false, precision = 12, scale = 2)
+    @Column(name = "minimum_stock", nullable = false, precision = 12, scale = 0)
     private BigDecimal minimumStock = BigDecimal.ZERO;
 
     @Column(name = "storage_location")
@@ -79,5 +80,9 @@ public class Item {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+    @Version
+    @Column(name = "version")
+    private Long version = 0L;
 
 }

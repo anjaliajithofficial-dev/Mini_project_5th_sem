@@ -20,14 +20,16 @@ public class ConsolidationService {
 
     private final RequestRepository requestRepo;
     private final DepartmentRepository deptRepo;
+    private final ItemRepository itemRepo;
     private final RequestNoGenerator noGen;
     private final CurrentUser currentUser;
     private final AuditService audit;
 
-    public ConsolidationService(RequestRepository requestRepo, DepartmentRepository deptRepo, RequestNoGenerator noGen,
+    public ConsolidationService(RequestRepository requestRepo, DepartmentRepository deptRepo, ItemRepository itemRepo, RequestNoGenerator noGen,
             CurrentUser currentUser, AuditService audit) {
         this.requestRepo = requestRepo;
         this.deptRepo = deptRepo;
+        this.itemRepo = itemRepo;
         this.noGen = noGen;
         this.currentUser = currentUser;
         this.audit = audit;
@@ -38,27 +40,31 @@ public class ConsolidationService {
         List<Request> pending = requestRepo.findPendingDepartmentRequests();
         if (pending.isEmpty())
             throw new InvalidRequestStateException("No pending requests to consolidate");
+        if (pending.stream().anyMatch(r -> r.getDepartment().getCode().equals("ADMIN")))
+            throw new InvalidRequestStateException("Consolidated request cannot be consolidated again");
 
-        // 1. HashMap Aggregation (Changed Key to Integer)
-        Map<Integer, BigDecimal> aggregated = new HashMap<>();
+        // Preserve each department's requested quantities for later proportional distribution.
+        Map<Integer, BigDecimal> aggregated = new TreeMap<>();
         List<Integer> sourceIds = new ArrayList<>();
 
         for (Request req : pending) {
             sourceIds.add(req.getId());
             for (RequestItem ri : req.getItems()) {
-                aggregated.merge(ri.getItem().getId(), ri.getRequestedQuantity(), BigDecimal::add);
+                BigDecimal recommended=ri.getIetwRecommendedQty()==null?BigDecimal.ZERO:ri.getIetwRecommendedQty();
+                aggregated.merge(ri.getItem().getId(), recommended, BigDecimal::add);
             }
         }
 
         Department adminDept = deptRepo.findByCode("ADMIN")
                 .orElseThrow(() -> new NotFoundException("ADMIN dept missing"));
+        if(aggregated.isEmpty())throw new InvalidRequestStateException("Nothing was recommended for consolidation");
 
         // 2. Create consolidated request
         Request consolidated = new Request();
         consolidated.setRequestNo(noGen.next());
         consolidated.setDepartment(adminDept);
         consolidated.setRequestedBy(currentUser.get());
-        consolidated.setPurpose("Consolidated request from multiple departments – " + LocalDateTime.now());
+        consolidated.setPurpose(remarks==null||remarks.isBlank()?"Consolidated request from multiple departments":remarks.trim());
         consolidated.setStatus(RequestStatus.CONSOLIDATED_BY_IETW);
         consolidated.setIetwRemarks(remarks);
         consolidated.setIetwProcessedBy(currentUser.get());
@@ -78,13 +84,14 @@ public class ConsolidationService {
         for (Map.Entry<Integer, BigDecimal> e : aggregated.entrySet()) {
             RequestItem ri = new RequestItem();
             ri.setRequest(consolidated);
-            ri.setItem(null); // Avoid lazy load issue by using Item reference or repository fetch
+            ri.setItem(itemRepo.findById(e.getKey()).orElseThrow(() -> new NotFoundException("Item not found")));
             ri.setRequestedQuantity(e.getValue());
             ri.setIetwRecommendedQty(e.getValue());
             ri.setJustification("Aggregated from multiple department requests");
             consolidated.getItems().add(ri);
         }
-
+        consolidated.setDepartment(adminDept);
+        consolidated = requestRepo.save(consolidated);
         // 4. Mark source requests as consolidated
         for (Request src : pending) {
             src.setStatus(RequestStatus.CONSOLIDATED);

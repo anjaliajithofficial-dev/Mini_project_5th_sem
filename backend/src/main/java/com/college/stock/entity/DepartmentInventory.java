@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class DepartmentInventory {
     @EmbeddedId
     private DepartmentItemId id;
@@ -25,7 +26,7 @@ public class DepartmentInventory {
     @JoinColumn(name = "item_id")
     private Item item;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 0)
     private BigDecimal quantity = BigDecimal.ZERO;
 
     @Column(name = "updated_at")

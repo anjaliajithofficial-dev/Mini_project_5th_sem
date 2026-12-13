@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class StockTransaction {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,13 +32,13 @@ public class StockTransaction {
     @Column(nullable = false)
     private TxnType type;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 0)
     private BigDecimal quantity;
 
-    @Column(name = "previous_quantity", nullable = false, precision = 12, scale = 2)
+    @Column(name = "previous_quantity", nullable = false, precision = 12, scale = 0)
     private BigDecimal previousQuantity;
 
-    @Column(name = "new_quantity", nullable = false, precision = 12, scale = 2)
+    @Column(name = "new_quantity", nullable = false, precision = 12, scale = 0)
     private BigDecimal newQuantity;
 
     @Column(columnDefinition = "TEXT")

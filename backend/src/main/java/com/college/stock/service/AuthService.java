@@ -7,6 +7,7 @@ import com.college.stock.enums.UserStatus;
 import com.college.stock.repository.LoginHistoryRepository;
 import com.college.stock.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.college.stock.security.LoginAttemptService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,12 +19,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final LoginHistoryRepository historyRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginAttemptService attempts;
 
     public AuthService(UserRepository userRepository, LoginHistoryRepository historyRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder, LoginAttemptService attempts) {
         this.userRepository = userRepository;
         this.historyRepository = historyRepository;
         this.passwordEncoder = passwordEncoder;
+        this.attempts = attempts;
     }
 
     @Transactional
@@ -33,22 +36,24 @@ public class AuthService {
         long failsByEmail = historyRepository.countFailuresByEmail(request.email(), fifteenMinsAgo);
         long failsByIp = historyRepository.countFailuresByIp(ipAddress, fifteenMinsAgo);
 
-        if (failsByEmail >= 5 || failsByIp >= 20) {
+        if (failsByEmail >= 5 || failsByIp >= 20 || attempts.isBlocked(request.email()+"|"+ipAddress)) {
             throw new RuntimeException("Too many failed attempts. Try again in 15 minutes.");
         }
 
         User user = userRepository.findByEmail(request.email()).orElse(null);
-        boolean success = user != null && passwordEncoder.matches(request.password(), user.getPasswordHash());
+        boolean success = user != null && user.getStatus() == UserStatus.ACTIVE && passwordEncoder.matches(request.password(), user.getPasswordHash());
 
         recordLogin(user, request.email(), success, ipAddress);
 
-        if (!success)
+        if (!success) { attempts.failure(request.email()+"|"+ipAddress);
             throw new RuntimeException("Invalid email or password.");
-        if (user.getStatus() != UserStatus.ACTIVE)
-            throw new RuntimeException("Account is inactive.");
-
+        }
+        attempts.success(request.email()+"|"+ipAddress);
         return user;
     }
+
+    @Transactional(readOnly = true)
+    public User current(String email) { return userRepository.findByEmail(email).filter(u -> u.getStatus() == UserStatus.ACTIVE).orElseThrow(() -> new RuntimeException("Account is not active")); }
 
     private void recordLogin(User user, String email, boolean success, String ipAddress) {
         LoginHistory history = new LoginHistory();

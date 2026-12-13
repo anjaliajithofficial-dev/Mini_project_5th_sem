@@ -38,6 +38,8 @@ public class StockService {
             String remarks, Integer requestItemId) {
         if (quantity == null || quantity.signum() <= 0)
             throw new IllegalArgumentException("Quantity must be positive");
+        if (type == null) throw new IllegalArgumentException("Transaction type is required");
+        if (quantity.stripTrailingZeros().scale() > 0) throw new IllegalArgumentException("Stock quantities must be whole numbers");
 
         // 1. Fetch and lock the item
         Item item = itemRepo.findByIdForUpdate(itemId)
@@ -45,7 +47,8 @@ public class StockService {
 
         BigDecimal old = item.getQuantity();
         BigDecimal delta = switch (type) {
-            case INWARD, RETURN, ADJUSTMENT -> quantity;
+            case INWARD, RETURN -> quantity;
+            case ADJUSTMENT -> quantity;
             case OUTWARD -> quantity.negate();
         };
         BigDecimal next = old.add(delta);

@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+@com.fasterxml.jackson.annotation.JsonIdentityInfo(generator = com.fasterxml.jackson.annotation.ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class RequestItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,19 +26,19 @@ public class RequestItem {
     @JoinColumn(name = "item_id", nullable = false)
     private Item item;
 
-    @Column(name = "requested_quantity", nullable = false, precision = 12, scale = 2)
+    @Column(name = "requested_quantity", nullable = false, precision = 12, scale = 0)
     private BigDecimal requestedQuantity;
 
     @Column(columnDefinition = "TEXT")
     private String justification;
 
-    @Column(name = "ietw_recommended_qty", nullable = false, precision = 12, scale = 2)
+    @Column(name = "ietw_recommended_qty", nullable = false, precision = 12, scale = 0)
     private BigDecimal ietwRecommendedQty = BigDecimal.ZERO;
 
-    @Column(name = "gsssr_approved_qty", nullable = false, precision = 12, scale = 2)
+    @Column(name = "gsssr_approved_qty", nullable = false, precision = 12, scale = 0)
     private BigDecimal gsssrApprovedQty = BigDecimal.ZERO;
 
-    @Column(name = "issued_quantity", nullable = false, precision = 12, scale = 2)
+    @Column(name = "issued_quantity", nullable = false, precision = 12, scale = 0)
     private BigDecimal issuedQuantity = BigDecimal.ZERO;
 
     @Column(name = "created_at", updatable = false)

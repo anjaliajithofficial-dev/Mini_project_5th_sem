@@ -25,13 +25,13 @@ public class StockBookEntry {
     @Column(name = "transaction_type", nullable = false)
     private TxnType transactionType;
 
-    @Column(name = "inward_qty", nullable = false, precision = 12, scale = 2)
+    @Column(name = "inward_qty", nullable = false, precision = 12, scale = 0)
     private BigDecimal inwardQty = BigDecimal.ZERO;
 
-    @Column(name = "outward_qty", nullable = false, precision = 12, scale = 2)
+    @Column(name = "outward_qty", nullable = false, precision = 12, scale = 0)
     private BigDecimal outwardQty = BigDecimal.ZERO;
 
-    @Column(name = "balance_qty", nullable = false, precision = 12, scale = 2)
+    @Column(name = "balance_qty", nullable = false, precision = 12, scale = 0)
     private BigDecimal balanceQty;
 
     @Column(columnDefinition = "TEXT")

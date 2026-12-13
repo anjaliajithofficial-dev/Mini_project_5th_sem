@@ -5,6 +5,7 @@ import com.college.stock.entity.Request;
 import com.college.stock.entity.User;
 import com.college.stock.enums.Role;
 import com.college.stock.enums.UserStatus;
+import com.college.stock.enums.RequestStatus;
 import com.college.stock.repository.NotificationRepository;
 import com.college.stock.repository.RequestRepository;
 import com.college.stock.repository.UserRepository;
@@ -46,6 +47,10 @@ public class NotificationService {
         userRepo.findAll().stream()
                 .filter(u -> u.getRole() == Role.IETW && u.getStatus() == UserStatus.ACTIVE)
                 .forEach(u -> ids.add(u.getId()));
+        userRepo.findAll().stream().filter(u -> u.getRole() == Role.GSSSR && u.getStatus() == UserStatus.ACTIVE)
+                .forEach(u -> ids.add(u.getId()));
+        if(r.getStatus()==RequestStatus.ISSUED||r.getStatus()==RequestStatus.PARTIALLY_ISSUED)
+            userRepo.findAll().stream().filter(u->u.getDepartment()!=null&&u.getDepartment().getId().equals(r.getDepartment().getId())).forEach(u->ids.add(u.getId()));
 
         ids.forEach(id -> create(id, title, message));
     }

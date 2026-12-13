@@ -1,15 +1,11 @@
-CREATE DATABASE IF NOT EXISTS college_stock_db;
-
-USE college_stock_db;
-
-CREATE TABLE departments (
+CREATE TABLE IF NOT EXISTS departments (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(120) NOT NULL UNIQUE,
     code VARCHAR(20) NOT NULL UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     department_id BIGINT NULL,
     name VARCHAR(120) NOT NULL,
@@ -21,22 +17,22 @@ CREATE TABLE users (
     FOREIGN KEY (department_id) REFERENCES departments (id)
 );
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(120) NOT NULL UNIQUE,
     description TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE items (
+CREATE TABLE IF NOT EXISTS items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     item_code VARCHAR(60) NOT NULL UNIQUE,
     item_name VARCHAR(180) NOT NULL,
     category_id BIGINT NOT NULL,
-    quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    quantity DECIMAL(12, 0) NOT NULL DEFAULT 0,
     unit VARCHAR(40) NOT NULL DEFAULT 'Nos',
     unit_price DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    minimum_stock DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    minimum_stock DECIMAL(12, 0) NOT NULL DEFAULT 0,
     storage_location VARCHAR(160) NULL,
     description TEXT NULL,
     status ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
@@ -58,7 +54,7 @@ CREATE TABLE items (
     FOREIGN KEY (category_id) REFERENCES categories (id)
 );
 
-CREATE TABLE requests (
+CREATE TABLE IF NOT EXISTS requests (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     request_no VARCHAR(80) NOT NULL UNIQUE,
     department_id BIGINT NOT NULL,
@@ -91,21 +87,21 @@ CREATE TABLE requests (
     FOREIGN KEY (requested_by) REFERENCES users (id)
 );
 
-CREATE TABLE request_items (
+CREATE TABLE IF NOT EXISTS request_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     request_id BIGINT NOT NULL,
     item_id BIGINT NOT NULL,
-    requested_quantity DECIMAL(12, 2) NOT NULL,
+    requested_quantity DECIMAL(12, 0) NOT NULL,
     justification TEXT NULL,
-    ietw_recommended_qty DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    gsssr_approved_qty DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    issued_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    ietw_recommended_qty DECIMAL(12, 0) NOT NULL DEFAULT 0,
+    gsssr_approved_qty DECIMAL(12, 0) NOT NULL DEFAULT 0,
+    issued_quantity DECIMAL(12, 0) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (request_id) REFERENCES requests (id) ON DELETE CASCADE,
     FOREIGN KEY (item_id) REFERENCES items (id)
 );
 
-CREATE TABLE request_sources (
+CREATE TABLE IF NOT EXISTS request_sources (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     consolidated_id BIGINT NOT NULL,
     source_id BIGINT NOT NULL,
@@ -113,7 +109,7 @@ CREATE TABLE request_sources (
     FOREIGN KEY (source_id) REFERENCES requests (id)
 );
 
-CREATE TABLE stock_transactions (
+CREATE TABLE IF NOT EXISTS stock_transactions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     transaction_no VARCHAR(80) NOT NULL UNIQUE,
     item_id BIGINT NOT NULL,
@@ -124,16 +120,16 @@ CREATE TABLE stock_transactions (
         'RETURN',
         'ADJUSTMENT'
     ) NOT NULL,
-    quantity DECIMAL(12, 2) NOT NULL,
-    previous_quantity DECIMAL(12, 2) NOT NULL,
-    new_quantity DECIMAL(12, 2) NOT NULL,
+    quantity DECIMAL(12, 0) NOT NULL,
+    previous_quantity DECIMAL(12, 0) NOT NULL,
+    new_quantity DECIMAL(12, 0) NOT NULL,
     remarks TEXT NULL,
     created_by BIGINT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (item_id) REFERENCES items (id)
 );
 
-CREATE TABLE stock_book (
+CREATE TABLE IF NOT EXISTS stock_book (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     item_id BIGINT NOT NULL,
     transaction_type ENUM(
@@ -142,26 +138,26 @@ CREATE TABLE stock_book (
         'RETURN',
         'ADJUSTMENT'
     ) NOT NULL,
-    inward_qty DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    outward_qty DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    balance_qty DECIMAL(12, 2) NOT NULL,
+    inward_qty DECIMAL(12, 0) NOT NULL DEFAULT 0,
+    outward_qty DECIMAL(12, 0) NOT NULL DEFAULT 0,
+    balance_qty DECIMAL(12, 0) NOT NULL,
     remarks TEXT NULL,
     created_by BIGINT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (item_id) REFERENCES items (id)
 );
 
-CREATE TABLE department_inventory (
+CREATE TABLE IF NOT EXISTS department_inventory (
     department_id BIGINT NOT NULL,
     item_id BIGINT NOT NULL,
-    quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    quantity DECIMAL(12, 0) NOT NULL DEFAULT 0,
     updated_at TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (department_id, item_id),
     FOREIGN KEY (department_id) REFERENCES departments (id),
     FOREIGN KEY (item_id) REFERENCES items (id)
 );
 
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NULL,
     title VARCHAR(160) NOT NULL,
@@ -171,7 +167,7 @@ CREATE TABLE notifications (
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
-CREATE TABLE activity_logs (
+CREATE TABLE IF NOT EXISTS activity_logs (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NULL,
     action VARCHAR(255) NOT NULL,
@@ -180,7 +176,7 @@ CREATE TABLE activity_logs (
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
-CREATE TABLE login_history (
+CREATE TABLE IF NOT EXISTS login_history (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NULL,
     email VARCHAR(160) NOT NULL,
@@ -190,21 +186,46 @@ CREATE TABLE login_history (
     FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
+CREATE TABLE IF NOT EXISTS import_export_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NULL,
+    operation VARCHAR(40) NOT NULL,
+    file_name VARCHAR(255) NULL,
+    details TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS pdf_export_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NULL,
+    report_type VARCHAR(80) NOT NULL,
+    parameters TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS backup_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    details TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Seed Data (Password is 'password')
-INSERT INTO
-    departments (name, code)
+INSERT IGNORE INTO departments (name, code)
 VALUES (
         'Computer Science and Engineering',
         'CSE'
     ),
     ('Administration', 'ADMIN');
 
-INSERT INTO
-    users (
+INSERT IGNORE INTO users (
         department_id,
         name,
         email,
-        password_hash,
+    password_hash,
         role
     )
 VALUES (
@@ -228,3 +249,4 @@ VALUES (
         '$2a$10$pzPy3XX7zXIj8sB4lx2BVefK9hHGmMPnMFqXlcuYWAA9OndlOeg4a',
         'DEPARTMENT'
     );
+

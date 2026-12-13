@@ -62,20 +62,18 @@ public class ApprovalService {
 
         RequestStateMachine.validate(req.getStatus(), nextStatus);
 
+        req = requestRepo.findDetailedById(requestId)
+                .orElseThrow(() -> new NotFoundException("Request not found"));
         for (RequestItem ri : req.getItems()) {
             BigDecimal approvedQty = switch (dto.decision()) {
                 case "reject" -> BigDecimal.ZERO;
-                case "partial" -> BigDecimal.valueOf(dto.approvedQty().getOrDefault(ri.getId().longValue(), 0)); // Converted
-                                                                                                                 // to
-                                                                                                                 // Long
-                                                                                                                 // for
-                                                                                                                 // the
-                                                                                                                 // Map
+                case "partial" -> BigDecimal.valueOf(dto.approvedQty() == null ? 0 : dto.approvedQty().getOrDefault(ri.getId(), 0));
                 default -> ri.getIetwRecommendedQty();
             };
             if (approvedQty.compareTo(ri.getIetwRecommendedQty()) > 0) {
                 throw new InvalidRequestStateException("Approved qty cannot exceed IETW recommendation");
             }
+            if(approvedQty.signum()<0||approvedQty.stripTrailingZeros().scale()>0)throw new InvalidRequestStateException("Approved quantities must be non-negative whole numbers");
             ri.setGsssrApprovedQty(approvedQty);
         }
 

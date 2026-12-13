@@ -13,6 +13,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
     long countByUserIdAndIsReadFalse(Integer userId); // <--- Change Long to Integer
 
     @Modifying
+    @org.springframework.transaction.annotation.Transactional
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.user.id = :userId")
     void markAllRead(@Param("userId") Integer userId); // <--- Change Long to Integer
 }

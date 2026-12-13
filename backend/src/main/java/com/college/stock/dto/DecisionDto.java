@@ -5,6 +5,6 @@ import java.util.Map;
 
 public record DecisionDto(
         @NotBlank String decision,
-        Map<Long, Integer> approvedQty,
+        Map<Integer, Integer> approvedQty,
         String remarks) {
 }
