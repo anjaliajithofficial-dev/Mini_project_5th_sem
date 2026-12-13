@@ -1,10 +1,10 @@
 # College Stock Portal (Java)
 
-Spring Boot 3 / Java 17 stock request and inventory backend. The project uses MySQL, Flyway migrations, JPA, and session-based authentication.
+Spring Boot 3 / Java 25 stock request and inventory backend. The project uses MySQL, Flyway migrations, JPA, and session-based authentication.
 
 ## Start locally
 
-1. Install JDK 17+, Maven 3.8+, and MySQL 8+. Node.js is not required: the user interface is served by Spring Boot/Thymeleaf.
+1. Install JDK 25, Maven 3.8+, and MySQL 8+. Node.js is not required: the user interface is served by Spring Boot/Thymeleaf.
 2. Create an empty database: `CREATE DATABASE college_stock_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
 3. Configure `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` if your local MySQL settings differ from the defaults in `backend/src/main/resources/application.yml`.
 4. From the repository root, run `mvn -f backend/pom.xml spring-boot:run` (on Windows use `mvn.cmd` if `mvn` is not on PATH).
