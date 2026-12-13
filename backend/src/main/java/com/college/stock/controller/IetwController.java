@@ -1,5 +1,6 @@
 package com.college.stock.controller;
 
+<<<<<<< HEAD
 import com.college.stock.dto.DecisionDto;
 import com.college.stock.entity.Request;
 import com.college.stock.entity.StockTransaction;
@@ -92,3 +93,25 @@ public class IetwController {
     @GetMapping("/departments") public List<com.college.stock.entity.Department> departments(){return departments.findAll().stream().filter(d->!"ADMIN".equals(d.getCode())).toList();}
     public record TransactionInput(Integer itemId, TxnType type, BigDecimal quantity, String remarks) {}
 }
+=======
+import com.college.stock.dto.ConsolidateRequest;
+import com.college.stock.entity.Request;
+import com.college.stock.service.ConsolidationService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/ietw")
+public class IetwController {
+    private final ConsolidationService consolidationService;
+
+    public IetwController(ConsolidationService consolidationService) {
+        this.consolidationService = consolidationService;
+    }
+
+    @PostMapping("/consolidate")
+    public ResponseEntity<Request> consolidateAll(@RequestBody ConsolidateRequest req) {
+        return ResponseEntity.ok(consolidationService.consolidateAll(req.remarks()));
+    }
+}
+>>>>>>> f1c5d877e936e3a279a1892a8838a3b48d47040c

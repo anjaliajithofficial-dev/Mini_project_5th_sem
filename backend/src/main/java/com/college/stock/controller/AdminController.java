@@ -1,4 +1,5 @@
 package com.college.stock.controller;
+<<<<<<< HEAD
 import com.college.stock.entity.*; import com.college.stock.repository.*; import org.springframework.security.access.prepost.PreAuthorize; import org.springframework.web.bind.annotation.*; import java.util.List;
 @RestController @RequestMapping("/api/admin") @PreAuthorize("hasRole('GSSSR')")
 public class AdminController {
@@ -28,3 +29,27 @@ public class AdminController {
  @GetMapping("/import-export-logs") public List<com.college.stock.entity.PdfExportLog> exportLogs(){return pdfLogs.findTop300ByOrderByCreatedAtDesc();}
  @PostMapping(value="/items/import",consumes="multipart/form-data") public java.util.Map<String,Object> importItems(@RequestParam("file") org.springframework.web.multipart.MultipartFile file){if(file.isEmpty())throw new IllegalArgumentException("Import file is empty");int imported=0,skipped=0;try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(file.getInputStream(),java.nio.charset.StandardCharsets.UTF_8))){String header=reader.readLine();if(header==null||!header.toLowerCase().contains("code")||!header.toLowerCase().contains("name"))throw new IllegalArgumentException("CSV header must include code and name");String row;while((row=reader.readLine())!=null){String[] c=row.split(",",-1);if(c.length<9||c[0].isBlank()||items.existsByItemCode(c[0].trim())){skipped++;continue;}Category category=categories.findById(Integer.valueOf(c[2].trim())).orElse(null);if(category==null){skipped++;continue;}Item item=new Item();item.setItemCode(c[0].trim());item.setItemName(c[1].trim());item.setCategory(category);item.setQuantity(new java.math.BigDecimal(c[3].trim()));item.setUnit(c[4].isBlank()?"Nos":c[4].trim());item.setUnitPrice(new java.math.BigDecimal(c[5].trim()));item.setMinimumStock(new java.math.BigDecimal(c[6].trim()));item.setStorageLocation(c[7].trim());item.setDescription(c[8].trim());item.setStatus(com.college.stock.enums.ItemStatus.ACTIVE);item.setCreatedBy(userContext.get());items.save(item);imported++;}}catch(java.io.IOException|NumberFormatException e){throw new IllegalArgumentException("Invalid CSV: "+e.getMessage());}return java.util.Map.of("imported",imported,"skipped",skipped);}
 }
+=======
+
+import com.college.stock.dto.DecisionDto;
+import com.college.stock.service.ApprovalService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/admin")
+public class AdminController {
+    private final ApprovalService approvalService;
+
+    public AdminController(ApprovalService approvalService) {
+        this.approvalService = approvalService;
+    }
+
+    @PostMapping("/requests/{id}/decision")
+    public ResponseEntity<Void> decide(@PathVariable Integer id, @Valid @RequestBody DecisionDto dto) {
+        approvalService.decide(id, dto);
+        return ResponseEntity.ok().build();
+    }
+}
+>>>>>>> f1c5d877e936e3a279a1892a8838a3b48d47040c

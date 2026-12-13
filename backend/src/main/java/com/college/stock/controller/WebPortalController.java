@@ -47,4 +47,9 @@ public class WebPortalController {
         model.addAttribute("user", user);
         return "portal";
     }
+
+    @GetMapping("/toc-visualizer")
+    public String tocVisualizer() {
+        return "toc-visualizer";
+    }
 }

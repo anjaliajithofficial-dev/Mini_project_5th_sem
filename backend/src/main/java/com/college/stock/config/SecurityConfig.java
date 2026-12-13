@@ -23,9 +23,9 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/login"))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/", "/login", "/css/**", "/js/**").permitAll() // Allow login
+                        .requestMatchers("/api/auth/**", "/", "/login", "/toc-visualizer", "/css/**", "/js/**").permitAll() // Allow login and public visualizer
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll() // Allow error pages
                         .anyRequest().authenticated())
