@@ -1,9 +1,8 @@
-package com.college.stock.repository;
-
+// DepartmentRepository.java
+package com.college.stock.repo;
 import com.college.stock.entity.Department;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
-
-public interface DepartmentRepository extends JpaRepository<Department, Integer> {
-    Optional<Department> findByCode(String code);
+public interface DepartmentRepository extends JpaRepository<Department, Long> {
+    Optional<Department> findByName(String name);
 }

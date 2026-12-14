@@ -1,88 +1,48 @@
+// Request.java
 package com.college.stock.entity;
 
-import com.college.stock.enums.RequestStatus;
+import com.college.stock.entity.enums.RequestStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
+
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-@Entity
-@Table(name = "requests")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-@com.fasterxml.jackson.annotation.JsonIdentityInfo(generator = com.fasterxml.jackson.annotation.ObjectIdGenerators.PropertyGenerator.class, property = "id")
+@Entity @Table(name = "requests")
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Request {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id; // Changed to Integer
 
-    @Column(name = "request_no", nullable = false, unique = true)
-    private String requestNo;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "department_id", nullable = false)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "department_id")
     private Department department;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "requested_by", nullable = false)
-    private User requestedBy;
-
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String purpose;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private RequestStatus status = RequestStatus.PENDING_IETW;
+    private RequestStatus status;
 
-    @Column(name = "ietw_remarks", columnDefinition = "TEXT")
-    private String ietwRemarks;
+    private Instant createdAt = Instant.now();
+    private Instant updatedAt = Instant.now();
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "ietw_processed_by")
-    private User ietwProcessedBy;
+    @Column(length = 2000)
+    private String remarks;
 
-    @Column(name = "ietw_processed_at")
-    private LocalDateTime ietwProcessedAt;
-
-    @Column(name = "gsssr_remarks", columnDefinition = "TEXT")
-    private String gsssrRemarks;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "gsssr_approved_by")
-    private User gsssrApprovedBy;
-
-    @Column(name = "gsssr_approved_at")
-    private LocalDateTime gsssrApprovedAt;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "admin_issued_by")
-    private User adminIssuedBy;
-
-    @Column(name = "admin_issued_at")
-    private LocalDateTime adminIssuedAt;
-
-    @Column(name = "is_consolidated", nullable = false)
-    private Boolean isConsolidated = false;
-
-    @Column(name = "source_request_ids", columnDefinition = "TEXT")
+    @Column(name = "source_request_ids", length = 2000)
     private String sourceRequestIds;
 
-    @Column(name = "consolidated_by")
-    private Integer consolidatedBy;
-
-    @Column(name = "consolidated_at")
-    private LocalDateTime consolidatedAt;
-
-    @OneToMany(mappedBy = "request", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    @OneToMany(mappedBy = "request", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<RequestItem> items = new ArrayList<>();
 
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
-
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    public void addItem(RequestItem ri) {
+        ri.setRequest(this);
+        items.add(ri);
+    }
 }

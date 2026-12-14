@@ -1,111 +1,100 @@
+// src/main/java/com/college/stock/service/ApprovalService.java
 package com.college.stock.service;
 
-import com.college.stock.dto.DecisionDto;
-import com.college.stock.entity.*;
-import com.college.stock.enums.RequestStatus;
-import com.college.stock.exception.InvalidRequestStateException;
-import com.college.stock.exception.NotFoundException;
-import com.college.stock.repository.*;
-import com.college.stock.security.CurrentUser;
-import com.college.stock.util.RequestStateMachine;
+import com.college.stock.entity.Request;
+import com.college.stock.entity.RequestItem;
+import com.college.stock.entity.enums.RequestStatus;
+import com.college.stock.repo.RequestRepository;
+import com.college.stock.toc.TocEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class ApprovalService {
 
-    private final RequestRepository requestRepo;
-    private final CurrentUser currentUser;
-    private final NotificationService notificationService;
-    private final AuditService audit;
+    public enum Decision { APPROVE, PARTIAL, REJECT }
 
-    public ApprovalService(RequestRepository requestRepo, CurrentUser currentUser,
-            NotificationService notificationService, AuditService audit) {
-        this.requestRepo = requestRepo;
-        this.currentUser = currentUser;
-        this.notificationService = notificationService;
-        this.audit = audit;
+    private final RequestRepository requests;
+    private final TocEventPublisher toc;
+
+    public ApprovalService(RequestRepository requests, TocEventPublisher toc) {
+        this.requests = requests;
+        this.toc = toc;
     }
 
     @Transactional
-    public void decide(Integer requestId, DecisionDto dto) { // Changed to Integer
-        Request req = requestRepo.findByIdForUpdate(requestId)
-                .orElseThrow(() -> new NotFoundException("Request not found"));
+    public Request decide(Long requestId, Decision decision,
+                          Map<Long, Integer> approvedQtyByItem, String remarks) {
 
-        if (req.getStatus() != RequestStatus.CONSOLIDATED_BY_IETW) {
-            throw new InvalidRequestStateException("Request is not available for GSSSR review");
+        Request r = requests.findById(requestId)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+
+        if (r.getStatus() != RequestStatus.CONSOLIDATED_BY_IETW) {
+            throw new RuntimeException("Request is not awaiting GSSSR decision");
         }
 
-        RequestStatus nextStatus;
-        String defaultRemark;
+        r.setRemarks(remarks);
+        String action;
 
-        switch (dto.decision()) {
-            case "approve" -> {
-                nextStatus = RequestStatus.APPROVED_BY_GSSSR;
-                defaultRemark = "The request has been fully approved. IETW may now distribute.";
-            }
-            case "partial" -> {
-                nextStatus = RequestStatus.PARTIALLY_APPROVED_BY_GSSSR;
-                defaultRemark = "The request has been partially approved. IETW must now distribute the approved quantities.";
-            }
-            case "reject" -> {
-                nextStatus = RequestStatus.REJECTED_BY_GSSSR;
-                defaultRemark = "After careful review, the request has not been approved.";
-            }
-            default -> throw new InvalidRequestStateException("Unknown decision: " + dto.decision());
-        }
-
-        RequestStateMachine.validate(req.getStatus(), nextStatus);
-
-        req = requestRepo.findDetailedById(requestId)
-                .orElseThrow(() -> new NotFoundException("Request not found"));
-        for (RequestItem ri : req.getItems()) {
-            BigDecimal approvedQty = switch (dto.decision()) {
-                case "reject" -> BigDecimal.ZERO;
-                case "partial" -> BigDecimal.valueOf(dto.approvedQty() == null ? 0 : dto.approvedQty().getOrDefault(ri.getId(), 0));
-                default -> ri.getIetwRecommendedQty();
-            };
-            if (approvedQty.compareTo(ri.getIetwRecommendedQty()) > 0) {
-                throw new InvalidRequestStateException("Approved qty cannot exceed IETW recommendation");
-            }
-            if(approvedQty.signum()<0||approvedQty.stripTrailingZeros().scale()>0)throw new InvalidRequestStateException("Approved quantities must be non-negative whole numbers");
-            ri.setGsssrApprovedQty(approvedQty);
-        }
-
-        String finalRemark = dto.remarks() != null && !dto.remarks().isBlank()
-                ? dto.remarks() + "\n\n" + defaultRemark
-                : defaultRemark;
-
-        req.setStatus(nextStatus);
-        req.setGsssrRemarks(finalRemark);
-        req.setGsssrApprovedBy(currentUser.get());
-        req.setGsssrApprovedAt(LocalDateTime.now());
-
-        // Rejection logic: Re-open source requests using the comma-separated string
-        if (nextStatus == RequestStatus.REJECTED_BY_GSSSR && req.getSourceRequestIds() != null
-                && !req.getSourceRequestIds().isEmpty()) {
-            List<Integer> sourceIds = Arrays.stream(req.getSourceRequestIds().split(","))
-                    .map(Integer::valueOf) // Changed to Integer
-                    .toList();
-
-            for (Integer srcId : sourceIds) { // Changed to Integer
-                Request src = requestRepo.findById(srcId).orElse(null);
-                if (src != null && src.getStatus() == RequestStatus.CONSOLIDATED) {
-                    src.setStatus(RequestStatus.PENDING_IETW);
-                    src.setIsConsolidated(false);
-                    src.setIetwProcessedBy(null);
-                    src.setIetwProcessedAt(null);
-                    requestRepo.save(src);
+        switch (decision) {
+            case APPROVE -> {
+                for (RequestItem ri : r.getItems()) {
+                    ri.setApprovedQty(ri.getRequestedQty());
                 }
+                r.setStatus(RequestStatus.APPROVED_BY_GSSSR);
+                action = "REQUEST_APPROVED";
             }
+            case PARTIAL -> {
+                for (RequestItem ri : r.getItems()) {
+                    int approved = approvedQtyByItem.getOrDefault(ri.getItem().getId(), 0);
+                    if (approved < 0 || approved > ri.getRequestedQty()) {
+                        throw new RuntimeException(
+                                "Invalid approved qty for item " + ri.getItem().getId());
+                    }
+                    ri.setApprovedQty(approved);
+                }
+                r.setStatus(RequestStatus.PARTIALLY_APPROVED_BY_GSSSR);
+                action = "REQUEST_PARTIALLY_APPROVED";
+            }
+            case REJECT -> {
+                r.setStatus(RequestStatus.REJECTED_BY_GSSSR);
+
+                // Hidden rejection: reopen source requests so the department sees Pending
+                if (r.getSourceRequestIds() != null && !r.getSourceRequestIds().isBlank()) {
+                    Arrays.stream(r.getSourceRequestIds().split(","))
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .map(Long::valueOf)
+                            .map(id -> requests.findById(id).orElse(null))
+                            .filter(Objects::nonNull)
+                            .forEach(src -> {
+                                src.setStatus(RequestStatus.PENDING_IETW);
+                                requests.save(src);
+                            });
+                }
+                action = "REQUEST_REJECTED";
+            }
+            default -> throw new IllegalStateException("Unknown decision");
         }
 
-        notificationService.notifyStakeholders(req.getId(), finalRemark, "GSSSR Decision");
-        audit.log("GSSSR marked request " + req.getRequestNo() + " as " + nextStatus);
+        r = requests.save(r);
+
+        List<Long> sourceIds = (r.getSourceRequestIds() == null
+                || r.getSourceRequestIds().isBlank())
+                ? List.of()
+                : Arrays.stream(r.getSourceRequestIds().split(","))
+                        .map(Long::valueOf)
+                        .toList();
+
+        toc.publish(action, "Request", r.getId(),
+                Map.of("status", r.getStatus().name(),
+                       "sourceRequestIds", sourceIds));
+
+        return r;
     }
 }

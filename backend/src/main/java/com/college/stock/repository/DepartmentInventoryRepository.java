@@ -1,9 +1,10 @@
-package com.college.stock.repository;
-
+// DepartmentInventoryRepository.java
+package com.college.stock.repo;
 import com.college.stock.entity.DepartmentInventory;
-import com.college.stock.entity.DepartmentItemId;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-public interface DepartmentInventoryRepository extends JpaRepository<DepartmentInventory, DepartmentItemId> {
-    java.util.List<DepartmentInventory> findByDepartmentId(Integer departmentId);
+import java.util.List;
+import java.util.Optional;
+public interface DepartmentInventoryRepository extends JpaRepository<DepartmentInventory, Long> {
+    List<DepartmentInventory> findByDepartmentId(Long departmentId);
+    Optional<DepartmentInventory> findByDepartmentIdAndItemId(Long departmentId, Long itemId);
 }

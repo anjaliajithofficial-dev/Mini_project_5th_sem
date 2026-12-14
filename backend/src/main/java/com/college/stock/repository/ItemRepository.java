@@ -1,15 +1,12 @@
-package com.college.stock.repository;
-
+// ItemRepository.java
+package com.college.stock.repo;
 import com.college.stock.entity.Item;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.query.Param;
+import com.college.stock.entity.enums.ItemStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 import java.util.Optional;
-
-public interface ItemRepository extends JpaRepository<Item, Integer> { // Changed here
-    java.util.List<Item> findByStatus(com.college.stock.enums.ItemStatus status);
-    boolean existsByItemCode(String itemCode);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT i FROM Item i WHERE i.id = :id")
-    Optional<Item> findByIdForUpdate(@Param("id") Integer id); // Changed here
+public interface ItemRepository extends JpaRepository<Item, Long> {
+    List<Item> findByStatus(ItemStatus status);
+    Optional<Item> findByItemCode(String code);
+    boolean existsByItemCode(String code);
 }

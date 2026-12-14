@@ -1,66 +1,130 @@
+// src/main/java/com/college/stock/service/AuthService.java
 package com.college.stock.service;
 
-import com.college.stock.dto.LoginRequest;
 import com.college.stock.entity.LoginHistory;
 import com.college.stock.entity.User;
-import com.college.stock.enums.UserStatus;
-import com.college.stock.repository.LoginHistoryRepository;
-import com.college.stock.repository.UserRepository;
+import com.college.stock.entity.enums.UserStatus;
+import com.college.stock.repo.LoginHistoryRepository;
+import com.college.stock.repo.UserRepository;
+import com.college.stock.toc.TocEventPublisher;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import com.college.stock.security.LoginAttemptService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 @Service
-public class AuthService {
+public class AuthService implements AuthenticationProvider {
 
-    private final UserRepository userRepository;
-    private final LoginHistoryRepository historyRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final LoginAttemptService attempts;
+    private static final int MAX_FAILED = 5;
+    private static final Duration BLOCK_WINDOW = Duration.ofMinutes(15);
 
-    public AuthService(UserRepository userRepository, LoginHistoryRepository historyRepository,
-            PasswordEncoder passwordEncoder, LoginAttemptService attempts) {
-        this.userRepository = userRepository;
-        this.historyRepository = historyRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.attempts = attempts;
+    private final UserRepository users;
+    private final LoginHistoryRepository history;
+    private final PasswordEncoder encoder;
+    private final TocEventPublisher toc;
+
+    public AuthService(UserRepository users,
+                       LoginHistoryRepository history,
+                       PasswordEncoder encoder,
+                       TocEventPublisher toc) {
+        this.users = users;
+        this.history = history;
+        this.encoder = encoder;
+        this.toc = toc;
     }
 
+    @Override
+    public boolean supports(Class<?> authentication) {
+        return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
+    }
+
+    @Override
     @Transactional
-    public User login(LoginRequest request, String ipAddress) {
-        LocalDateTime fifteenMinsAgo = LocalDateTime.now().minusMinutes(15);
+    public Authentication authenticate(Authentication authentication) throws AuthenticationException {
+        String email = String.valueOf(authentication.getName()).trim().toLowerCase();
+        String rawPassword = String.valueOf(authentication.getCredentials());
+        String ip = currentIp();
 
-        long failsByEmail = historyRepository.countFailuresByEmail(request.email(), fifteenMinsAgo);
-        long failsByIp = historyRepository.countFailuresByIp(ipAddress, fifteenMinsAgo);
+        User user = users.findByEmail(email).orElse(null);
 
-        if (failsByEmail >= 5 || failsByIp >= 20 || attempts.isBlocked(request.email()+"|"+ipAddress)) {
-            throw new RuntimeException("Too many failed attempts. Try again in 15 minutes.");
+        // --- not found
+        if (user == null) {
+            record(email, ip, false, "User not found");
+            toc.publish("LOGIN_FAILED", "User", email, Map.of("ip", ip, "reason", "not_found"));
+            throw new BadCredentialsException("Invalid email or password");
         }
 
-        User user = userRepository.findByEmail(request.email()).orElse(null);
-        boolean success = user != null && user.getStatus() == UserStatus.ACTIVE && passwordEncoder.matches(request.password(), user.getPasswordHash());
-
-        recordLogin(user, request.email(), success, ipAddress);
-
-        if (!success) { attempts.failure(request.email()+"|"+ipAddress);
-            throw new RuntimeException("Invalid email or password.");
+        // --- account not active
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            record(email, ip, false, "Account " + user.getStatus());
+            toc.publish("LOGIN_FAILED", "User", email, Map.of("ip", ip, "reason", "status"));
+            throw new LockedException("Account is " + user.getStatus());
         }
-        attempts.success(request.email()+"|"+ipAddress);
-        return user;
+
+        // --- still blocked?
+        Instant now = Instant.now();
+        if (user.getBlockedUntil() != null && user.getBlockedUntil().isAfter(now)) {
+            record(email, ip, false, "Blocked until " + user.getBlockedUntil());
+            toc.publish("LOGIN_FAILED", "User", email, Map.of("ip", ip, "reason", "blocked"));
+            throw new LockedException("Account temporarily blocked. Try again later.");
+        }
+
+        // --- password check
+        if (!encoder.matches(rawPassword, user.getPassword())) {
+            int attempts = (user.getFailedAttempts() == null ? 0 : user.getFailedAttempts()) + 1;
+            user.setFailedAttempts(attempts);
+            if (attempts >= MAX_FAILED) {
+                user.setBlockedUntil(now.plus(BLOCK_WINDOW));
+            }
+            users.save(user);
+
+            record(email, ip, false, "Wrong password (attempt " + attempts + ")");
+            toc.publish("LOGIN_FAILED", "User", email,
+                    Map.of("ip", ip, "reason", "password", "attempts", attempts));
+            throw new BadCredentialsException("Invalid email or password");
+        }
+
+        // --- success: reset counters
+        user.setFailedAttempts(0);
+        user.setBlockedUntil(null);
+        users.save(user);
+
+        record(email, ip, true, "Login OK");
+        toc.publish("LOGIN_SUCCESS", "User", email,
+                Map.of("role", user.getRole().name(),
+                       "department", user.getDepartment() == null ? "" : user.getDepartment().getName()));
+
+        return new UsernamePasswordAuthenticationToken(
+                user.getEmail(), null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
     }
 
-    @Transactional(readOnly = true)
-    public User current(String email) { return userRepository.findByEmail(email).filter(u -> u.getStatus() == UserStatus.ACTIVE).orElseThrow(() -> new RuntimeException("Account is not active")); }
+    private void record(String email, String ip, boolean success, String message) {
+        try {
+            history.save(LoginHistory.builder()
+                    .email(email).ip(ip).success(success).message(message).build());
+        } catch (Exception ignored) { /* history must never break login */ }
+    }
 
-    private void recordLogin(User user, String email, boolean success, String ipAddress) {
-        LoginHistory history = new LoginHistory();
-        history.setUser(user);
-        history.setEmail(email);
-        history.setSuccess(success);
-        history.setIpAddress(ipAddress);
-        historyRepository.save(history);
+    private String currentIp() {
+        try {
+            return org.springframework.web.context.request.RequestContextHolder
+                    .currentRequestAttributes() instanceof org.springframework.web.context.request.ServletRequestAttributes attrs
+                    ? attrs.getRequest().getRemoteAddr()
+                    : "unknown";
+        } catch (Exception e) {
+            return "unknown";
+        }
     }
 }

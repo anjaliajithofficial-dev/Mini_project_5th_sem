@@ -2,7 +2,6 @@ package com.college.stock.service;
 
 import com.college.stock.entity.Notification;
 import com.college.stock.entity.Request;
-import com.college.stock.entity.User;
 import com.college.stock.enums.Role;
 import com.college.stock.enums.UserStatus;
 import com.college.stock.enums.RequestStatus;
@@ -16,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 @Service
+@SuppressWarnings("null")
 public class NotificationService {
 
     private final NotificationRepository notifRepo;

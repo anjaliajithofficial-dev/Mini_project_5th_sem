@@ -1,89 +1,94 @@
+// src/main/java/com/college/stock/service/StockService.java
 package com.college.stock.service;
 
 import com.college.stock.entity.*;
-import com.college.stock.enums.TxnType;
-import com.college.stock.exception.*;
-import com.college.stock.repository.*;
-import com.college.stock.security.CurrentUser;
-import com.college.stock.util.TransactionNoGenerator;
+import com.college.stock.entity.enums.TxnType;
+import com.college.stock.repo.ItemRepository;
+import com.college.stock.repo.StockBookEntryRepository;
+import com.college.stock.repo.StockTransactionRepository;
+import com.college.stock.toc.TocEventPublisher;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class StockService {
 
-    private final ItemRepository itemRepo;
-    private final StockTransactionRepository txnRepo;
-    private final StockBookRepository bookRepo;
-    private final TransactionNoGenerator noGen;
-    private final CurrentUser currentUser;
+    private final EntityManager em;
+    private final ItemRepository items;
+    private final StockTransactionRepository txns;
+    private final StockBookEntryRepository book;
+    private final TocEventPublisher toc;
 
-    public StockService(ItemRepository itemRepo,
-            StockTransactionRepository txnRepo,
-            StockBookRepository bookRepo,
-            TransactionNoGenerator noGen,
-            CurrentUser currentUser) {
-        this.itemRepo = itemRepo;
-        this.txnRepo = txnRepo;
-        this.bookRepo = bookRepo;
-        this.noGen = noGen;
-        this.currentUser = currentUser;
+    public StockService(EntityManager em,
+                        ItemRepository items,
+                        StockTransactionRepository txns,
+                        StockBookEntryRepository book,
+                        TocEventPublisher toc) {
+        this.em = em;
+        this.items = items;
+        this.txns = txns;
+        this.book = book;
+        this.toc = toc;
     }
 
     @Transactional
-    public void record(Integer itemId, TxnType type, BigDecimal quantity,
-            String remarks, Integer requestItemId) {
-        if (quantity == null || quantity.signum() <= 0)
-            throw new IllegalArgumentException("Quantity must be positive");
-        if (type == null) throw new IllegalArgumentException("Transaction type is required");
-        if (quantity.stripTrailingZeros().scale() > 0) throw new IllegalArgumentException("Stock quantities must be whole numbers");
+    public StockTransaction record(Long itemId, TxnType type, int qty,
+                                   User performedBy, String remarks) {
+        if (qty <= 0) {
+            throw new RuntimeException("Quantity must be positive");
+        }
 
-        // 1. Fetch and lock the item
-        Item item = itemRepo.findByIdForUpdate(itemId)
-                .orElseThrow(() -> new NotFoundException("Item not found: " + itemId));
+        // Pessimistic lock — prevents concurrent transactions from going negative
+        Item item = em.find(Item.class, itemId, LockModeType.PESSIMISTIC_WRITE);
+        if (item == null) {
+            throw new RuntimeException("Item not found: " + itemId);
+        }
 
-        BigDecimal old = item.getQuantity();
-        BigDecimal delta = switch (type) {
-            case INWARD, RETURN -> quantity;
-            case ADJUSTMENT -> quantity;
-            case OUTWARD -> quantity.negate();
+        int before = item.getQuantity();
+        int after = switch (type) {
+            case INWARD, RETURN       -> before + qty;
+            case OUTWARD, ADJUSTMENT  -> before - qty;
         };
-        BigDecimal next = old.add(delta);
+        if (after < 0) {
+            throw new RuntimeException("Insufficient stock for " + item.getItemCode()
+                    + " (have " + before + ", need " + qty + ")");
+        }
 
-        if (next.signum() < 0)
-            throw new InsufficientStockException("Stock cannot go negative for " + item.getItemName());
+        item.setQuantity(after);
+        items.save(item);
 
-        // 2. Update Item
-        item.setQuantity(next);
-        item.setUpdatedAt(LocalDateTime.now());
+        StockTransaction t = StockTransaction.builder()
+                .transactionNo("TXN-" + UUID.randomUUID().toString()
+                        .substring(0, 8).toUpperCase())
+                .item(item)
+                .txnType(type)
+                .quantity(qty)
+                .beforeQty(before)
+                .afterQty(after)
+                .performedBy(performedBy)
+                .remarks(remarks)
+                .build();
+        t = txns.save(t);
 
-        User user = currentUser.getOrNull();
+        book.save(StockBookEntry.builder()
+                .item(item)
+                .txnType(type)
+                .inQty(type == TxnType.INWARD || type == TxnType.RETURN ? qty : 0)
+                .outQty(type == TxnType.OUTWARD || type == TxnType.ADJUSTMENT ? qty : 0)
+                .balance(after)
+                .build());
 
-        // 3. Write to StockTransaction
-        StockTransaction txn = new StockTransaction();
-        txn.setTransactionNo(noGen.next());
-        txn.setItem(item);
-        txn.setRequestItemId(requestItemId);
-        txn.setType(type);
-        txn.setQuantity(quantity);
-        txn.setPreviousQuantity(old);
-        txn.setNewQuantity(next);
-        txn.setRemarks(remarks);
-        txn.setCreatedBy(user);
-        txnRepo.save(txn);
+        toc.publish("TRANSACTION_RECORDED", "StockTransaction", t.getId(),
+                Map.of("txnType", type.name(),
+                       "qty", qty,
+                       "itemCode", item.getItemCode(),
+                       "newBalance", after));
 
-        // 4. Write to StockBook (Dual-write)
-        StockBookEntry book = new StockBookEntry();
-        book.setItem(item);
-        book.setTransactionType(type);
-        book.setInwardQty(type == TxnType.INWARD || type == TxnType.RETURN ? quantity : BigDecimal.ZERO);
-        book.setOutwardQty(type == TxnType.OUTWARD ? quantity : BigDecimal.ZERO);
-        book.setBalanceQty(next);
-        book.setRemarks(remarks);
-        book.setCreatedBy(user);
-        bookRepo.save(book);
+        return t;
     }
 }

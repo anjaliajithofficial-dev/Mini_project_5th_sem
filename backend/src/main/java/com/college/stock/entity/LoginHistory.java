@@ -1,28 +1,29 @@
+// src/main/java/com/college/stock/entity/LoginHistory.java
 package com.college.stock.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
+
+import java.time.Instant;
 
 @Entity
 @Table(name = "login_history")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class LoginHistory {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private User user;
-    @Column(nullable = false, length = 160)
-    private String email;
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     @Column(nullable = false)
-    private Boolean success = false;
-    @Column(name = "ip_address", length = 60)
-    private String ipAddress;
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private String email;
+
+    private String ip;
+
+    @Column(nullable = false)
+    private boolean success;
+
+    private String message;
+
+    @Builder.Default
+    private Instant createdAt = Instant.now();
 }

@@ -1,34 +1,25 @@
+// DepartmentInventory.java
 package com.college.stock.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "department_inventory")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+@Entity @Table(name = "department_inventory",
+       uniqueConstraints = @UniqueConstraint(columnNames = {"department_id","item_id"}))
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class DepartmentInventory {
-    @EmbeddedId
-    private DepartmentItemId id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("departmentId")
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "department_id")
     private Department department;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("itemId")
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "item_id")
     private Item item;
 
-    @Column(nullable = false, precision = 12, scale = 0)
-    private BigDecimal quantity = BigDecimal.ZERO;
-
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
+    @Column(nullable = false)
+    private Integer quantity = 0;
 }

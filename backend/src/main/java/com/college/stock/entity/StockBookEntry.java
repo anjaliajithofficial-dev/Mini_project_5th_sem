@@ -1,46 +1,29 @@
+// StockBookEntry.java
 package com.college.stock.entity;
 
-import com.college.stock.enums.TxnType;
+import com.college.stock.entity.enums.TxnType;
 import jakarta.persistence.*;
 import lombok.*;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "stock_book")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
+import java.time.Instant;
+
+@Entity @Table(name = "stock_book")
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class StockBookEntry {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id; // Changed to Integer
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "item_id", nullable = false)
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "item_id")
     private Item item;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "transaction_type", nullable = false)
-    private TxnType transactionType;
+    private TxnType txnType;
 
-    @Column(name = "inward_qty", nullable = false, precision = 12, scale = 0)
-    private BigDecimal inwardQty = BigDecimal.ZERO;
+    private Integer inQty = 0;
+    private Integer outQty = 0;
+    private Integer balance;
 
-    @Column(name = "outward_qty", nullable = false, precision = 12, scale = 0)
-    private BigDecimal outwardQty = BigDecimal.ZERO;
-
-    @Column(name = "balance_qty", nullable = false, precision = 12, scale = 0)
-    private BigDecimal balanceQty;
-
-    @Column(columnDefinition = "TEXT")
-    private String remarks;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by")
-    private User createdBy;
-
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private Instant createdAt = Instant.now();
 }

@@ -1,53 +1,44 @@
+// StockTransaction.java
 package com.college.stock.entity;
 
-import com.college.stock.enums.TxnType;
+import com.college.stock.entity.enums.TxnType;
 import jakarta.persistence.*;
 import lombok.*;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "stock_transactions")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+import java.time.Instant;
+
+@Entity @Table(name = "stock_transactions")
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class StockTransaction {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id; // Changed to Integer
 
-    @Column(name = "transaction_no", nullable = false, unique = true)
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
     private String transactionNo;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "item_id", nullable = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "item_id")
     private Item item;
-
-    @Column(name = "request_item_id")
-    private Integer requestItemId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private TxnType type;
+    private TxnType txnType;
 
-    @Column(nullable = false, precision = 12, scale = 0)
-    private BigDecimal quantity;
+    @Column(nullable = false)
+    private Integer quantity;
 
-    @Column(name = "previous_quantity", nullable = false, precision = 12, scale = 0)
-    private BigDecimal previousQuantity;
+    @Column(nullable = false)
+    private Integer beforeQty;
 
-    @Column(name = "new_quantity", nullable = false, precision = 12, scale = 0)
-    private BigDecimal newQuantity;
+    @Column(nullable = false)
+    private Integer afterQty;
 
-    @Column(columnDefinition = "TEXT")
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "user_id")
+    private User performedBy;
+
     private String remarks;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by")
-    private User createdBy;
-
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private Instant createdAt = Instant.now();
 }

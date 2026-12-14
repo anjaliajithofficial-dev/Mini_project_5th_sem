@@ -1,8 +1,184 @@
+// src/main/java/com/college/stock/service/BackupService.java
 package com.college.stock.service;
-import com.college.stock.entity.BackupLog; import com.college.stock.repository.BackupLogRepository; import org.springframework.beans.factory.annotation.Value; import org.springframework.stereotype.Service; import java.io.*; import java.nio.file.*; import java.time.*; import java.time.format.DateTimeFormatter; import java.util.*; import java.util.zip.*;
-@Service public class BackupService {
- private final BackupLogRepository logs; private final Path dir; private final Path uploads;
- public BackupService(BackupLogRepository logs,@Value("${app.backup-dir:backups}") String dir,@Value("${app.upload-dir:uploads}") String uploads){this.logs=logs;this.dir=Paths.get(dir);this.uploads=Paths.get(uploads);}
- public synchronized BackupLog create(){String stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));try{Files.createDirectories(dir);Files.createDirectories(uploads);Path zip=dir.resolve("uploads_"+stamp+".zip");try(ZipOutputStream out=new ZipOutputStream(Files.newOutputStream(zip))){Files.walk(uploads).filter(Files::isRegularFile).forEach(p->{try{out.putNextEntry(new ZipEntry(uploads.relativize(p).toString()));Files.copy(p,out);out.closeEntry();}catch(IOException e){throw new UncheckedIOException(e);}});}BackupLog log=new BackupLog();log.setFileName(zip.getFileName().toString());log.setStatus("SUCCESS");log.setDetails("Uploads archive created; configure mysqldump separately for database dumps.");return logs.save(log);}catch(Exception e){BackupLog log=new BackupLog();log.setFileName("backup_"+stamp);log.setStatus("FAILED");log.setDetails(e.getMessage());return logs.save(log);}}
- public List<BackupLog> list(){return logs.findTop100ByOrderByCreatedAtDesc();}
+
+import com.college.stock.entity.BackupLog;
+import com.college.stock.repo.BackupLogRepository;
+import com.college.stock.toc.TocEventPublisher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class BackupService {
+
+    private static final Logger log = LoggerFactory.getLogger(BackupService.class);
+
+    private final BackupLogRepository logs;
+    private final TocEventPublisher toc;
+
+    @Value("${spring.datasource.url}")
+    private String dbUrl;
+
+    @Value("${spring.datasource.username}")
+    private String dbUser;
+
+    @Value("${spring.datasource.password}")
+    private String dbPass;
+
+    @Value("${app.backup-dir:backups}")
+    private String backupDir;
+
+    @Value("${app.backup.retention-days:30}")
+    private int retentionDays;
+
+    public BackupService(BackupLogRepository logs, TocEventPublisher toc) {
+        this.logs = logs;
+        this.toc = toc;
+    }
+
+    // ---- Called by /api/admin/backups (manual trigger)
+    @Transactional
+    public BackupLog createBackup() {
+        String fileName = "backup-" + LocalDate.now(ZoneOffset.UTC)
+                + "-" + System.currentTimeMillis() + ".sql";
+        Path dir = Paths.get(backupDir);
+        Path file = dir.resolve(fileName);
+
+        BackupLog entry = BackupLog.builder()
+                .fileName(fileName)
+                .status("FAILED")
+                .build();
+
+        try {
+            Files.createDirectories(dir);
+            String dbName = extractDbName(dbUrl);
+
+            boolean dumped = tryMysqldump(dbName, file);
+            if (!dumped) {
+                // Fallback: write a placeholder so the demo works without mysqldump
+                Files.writeString(file,
+                        "-- Fallback backup: mysqldump not available on PATH.\n"
+                      + "-- Database: " + dbName + "\n"
+                      + "-- Generated: " + Instant.now() + "\n");
+                entry.setStatus("PARTIAL");
+                entry.setMessage("mysqldump unavailable — wrote placeholder");
+            } else {
+                entry.setStatus("SUCCESS");
+                entry.setMessage("Backup completed");
+            }
+
+            entry.setFileSize(Files.size(file));
+        } catch (Exception e) {
+            log.error("Backup failed", e);
+            entry.setStatus("FAILED");
+            entry.setMessage("Error: " + e.getMessage());
+        }
+
+        entry = logs.save(entry);
+
+        toc.publish("BACKUP_CREATED", "BackupLog", entry.getId(),
+                Map.of("fileName", entry.getFileName(),
+                       "status", entry.getStatus(),
+                       "size", entry.getFileSize()));
+
+        return entry;
+    }
+
+    // ---- Daily at 2 AM
+    @Scheduled(cron = "0 0 2 * * *")
+    public void dailyBackup() {
+        log.info("Scheduled backup starting");
+        try {
+            BackupLog entry = createBackup();
+            log.info("Scheduled backup finished: {} → {}", entry.getFileName(), entry.getStatus());
+            purgeOldBackups(retentionDays);
+        } catch (Exception e) {
+            log.error("Scheduled backup failed", e);
+        }
+    }
+
+    // ---- Purge backups older than retentionDays
+    public int purgeOldBackups(int days) {
+        Path dir = Paths.get(backupDir);
+        if (!Files.exists(dir)) return 0;
+
+        Instant cutoff = Instant.now().minusSeconds(days * 86400L);
+        int removed = 0;
+
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "backup-*.sql")) {
+            for (Path p : stream) {
+                if (Files.getLastModifiedTime(p).toInstant().isBefore(cutoff)) {
+                    try {
+                        Files.delete(p);
+                        removed++;
+                    } catch (IOException e) {
+                        log.warn("Could not delete old backup {}", p, e);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Purge failed", e);
+        }
+        log.info("Purged {} old backup(s) older than {} days", removed, days);
+        return removed;
+    }
+
+    public List<Path> listBackups() {
+        Path dir = Paths.get(backupDir);
+        if (!Files.exists(dir)) return List.of();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "backup-*.sql")) {
+            return java.util.stream.StreamSupport.stream(stream.spliterator(), false)
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    // ---- helpers
+    private boolean tryMysqldump(String dbName, Path outFile) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(
+                    "mysqldump",
+                    "-u" + dbUser,
+                    "-p" + dbPass,
+                    "--databases", dbName,
+                    "-r", outFile.toAbsolutePath().toString()
+            );
+            pb.redirectErrorStream(true);
+            Process proc = pb.start();
+            boolean finished = proc.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                proc.destroyForcibly();
+                return false;
+            }
+            return proc.exitValue() == 0 && Files.exists(outFile);
+        } catch (Exception e) {
+            log.warn("mysqldump not available: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private String extractDbName(String jdbcUrl) {
+        // jdbc:mysql://host:port/dbname?params
+        try {
+            String noPrefix = jdbcUrl.substring(jdbcUrl.indexOf("//") + 2);
+            String afterSlash = noPrefix.substring(noPrefix.indexOf("/") + 1);
+            int q = afterSlash.indexOf('?');
+            return q >= 0 ? afterSlash.substring(0, q) : afterSlash;
+        } catch (Exception e) {
+            return "stock_portal";
+        }
+    }
 }
