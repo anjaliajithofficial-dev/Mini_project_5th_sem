@@ -2,6 +2,7 @@ package com.college.stock.controller;
 
 import com.college.stock.dto.DecisionDto;
 import com.college.stock.entity.*;
+import com.college.stock.enums.RequestStatus;
 import com.college.stock.repository.*;
 import com.college.stock.service.ApprovalService;
 import jakarta.validation.Valid;
@@ -19,19 +20,31 @@ public class AdminController {
     private final CategoryRepository categoryRepo;
     private final UserRepository userRepo;
     private final ActivityLogRepository logRepo;
+    private final RequestRepository requestRepo;
 
     public AdminController(ApprovalService approvalService,
             ItemRepository itemRepo,
             CategoryRepository categoryRepo,
             UserRepository userRepo,
-            ActivityLogRepository logRepo) {
+            ActivityLogRepository logRepo,
+            RequestRepository requestRepo) {
         this.approvalService = approvalService;
         this.itemRepo = itemRepo;
         this.categoryRepo = categoryRepo;
         this.userRepo = userRepo;
         this.logRepo = logRepo;
+        this.requestRepo = requestRepo;
     }
 
+    // Approval Desk — list consolidated requests waiting for GSSSR
+    @GetMapping("/approvals")
+    public ResponseEntity<List<Request>> approvals() {
+        return ResponseEntity.ok(
+                requestRepo.findConsolidatedByStatuses(
+                        List.of(RequestStatus.CONSOLIDATED_BY_IETW)));
+    }
+
+    // Approve / Partial / Reject
     @PostMapping("/requests/{id}/decision")
     public ResponseEntity<Void> decide(@PathVariable Integer id,
             @Valid @RequestBody DecisionDto dto) {

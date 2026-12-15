@@ -1,7 +1,7 @@
 package com.college.stock.service;
 
 import com.college.stock.entity.*;
-import com.college.stock.enums.*;
+import com.college.stock.enums.RequestStatus;
 import com.college.stock.exception.InvalidRequestStateException;
 import com.college.stock.exception.NotFoundException;
 import com.college.stock.repository.*;
@@ -20,14 +20,20 @@ public class ConsolidationService {
 
     private final RequestRepository requestRepo;
     private final DepartmentRepository deptRepo;
+    private final ItemRepository itemRepo;
     private final RequestNoGenerator noGen;
     private final CurrentUser currentUser;
     private final AuditService audit;
 
-    public ConsolidationService(RequestRepository requestRepo, DepartmentRepository deptRepo, RequestNoGenerator noGen,
-            CurrentUser currentUser, AuditService audit) {
+    public ConsolidationService(RequestRepository requestRepo,
+            DepartmentRepository deptRepo,
+            ItemRepository itemRepo,
+            RequestNoGenerator noGen,
+            CurrentUser currentUser,
+            AuditService audit) {
         this.requestRepo = requestRepo;
         this.deptRepo = deptRepo;
+        this.itemRepo = itemRepo;
         this.noGen = noGen;
         this.currentUser = currentUser;
         this.audit = audit;
@@ -39,7 +45,7 @@ public class ConsolidationService {
         if (pending.isEmpty())
             throw new InvalidRequestStateException("No pending requests to consolidate");
 
-        // 1. HashMap Aggregation (Changed Key to Integer)
+        // 1. Aggregate quantities by item ID using HashMap
         Map<Integer, BigDecimal> aggregated = new HashMap<>();
         List<Integer> sourceIds = new ArrayList<>();
 
@@ -51,9 +57,9 @@ public class ConsolidationService {
         }
 
         Department adminDept = deptRepo.findByCode("ADMIN")
-                .orElseThrow(() -> new NotFoundException("ADMIN dept missing"));
+                .orElseThrow(() -> new NotFoundException("ADMIN department missing"));
 
-        // 2. Create consolidated request
+        // 2. Create the consolidated request header
         Request consolidated = new Request();
         consolidated.setRequestNo(noGen.next());
         consolidated.setDepartment(adminDept);
@@ -64,38 +70,38 @@ public class ConsolidationService {
         consolidated.setIetwProcessedBy(currentUser.get());
         consolidated.setIetwProcessedAt(LocalDateTime.now());
         consolidated.setIsConsolidated(true);
-
-        // Save as comma-separated string
-        String sourceIdsStr = sourceIds.stream().map(String::valueOf).collect(Collectors.joining(","));
-        consolidated.setSourceRequestIds(sourceIdsStr);
-
-        consolidated.setConsolidatedBy(currentUser.get().getId()); // Convert Integer to Long for the DB
+        consolidated.setSourceRequestIds(
+                sourceIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+        consolidated.setConsolidatedBy(currentUser.get().getId());
         consolidated.setConsolidatedAt(LocalDateTime.now());
 
         consolidated = requestRepo.save(consolidated);
 
-        // 3. Create items
+        // 3. Create consolidated request items — THIS is where item_id was null before
         for (Map.Entry<Integer, BigDecimal> e : aggregated.entrySet()) {
+            Item item = itemRepo.findById(e.getKey())
+                    .orElseThrow(() -> new NotFoundException("Item not found: " + e.getKey()));
             RequestItem ri = new RequestItem();
             ri.setRequest(consolidated);
-            ri.setItem(null); // Avoid lazy load issue by using Item reference or repository fetch
+            ri.setItem(item); // ← REQUIRED — was null before
             ri.setRequestedQuantity(e.getValue());
             ri.setIetwRecommendedQty(e.getValue());
             ri.setJustification("Aggregated from multiple department requests");
             consolidated.getItems().add(ri);
         }
 
-        // 4. Mark source requests as consolidated
+        consolidated = requestRepo.save(consolidated);
+
+        // 4. Mark the original requests as CONSOLIDATED
         for (Request src : pending) {
             src.setStatus(RequestStatus.CONSOLIDATED);
             src.setIetwProcessedBy(currentUser.get());
             src.setIetwProcessedAt(LocalDateTime.now());
             src.setIsConsolidated(true);
         }
-
         requestRepo.saveAll(pending);
-        audit.log("Consolidated all pending into " + consolidated.getRequestNo());
 
+        audit.log("Consolidated all pending into " + consolidated.getRequestNo());
         return consolidated;
     }
 }

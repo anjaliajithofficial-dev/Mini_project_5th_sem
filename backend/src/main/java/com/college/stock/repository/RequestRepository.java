@@ -21,4 +21,11 @@ public interface RequestRepository extends JpaRepository<Request, Integer> { // 
 
     @Query("SELECT r FROM Request r WHERE r.department.id = :deptId ORDER BY r.createdAt DESC")
     List<Request> findByDepartment(@Param("deptId") Integer deptId); // Changed here
+
+    @Query("SELECT r FROM Request r " +
+            "LEFT JOIN FETCH r.items i " +
+            "LEFT JOIN FETCH i.item " +
+            "WHERE r.status IN :statuses " +
+            "ORDER BY r.createdAt ASC")
+    List<Request> findConsolidatedByStatuses(@Param("statuses") List<RequestStatus> statuses);
 }
