@@ -25,8 +25,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable()) // CRITICAL: Disable CSRF for REST APIs
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll() // Allow login
-                        .requestMatchers("/error").permitAll() // Allow error pages
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("GSSSR")
+                        .requestMatchers("/api/ietw/**").hasRole("IETW")
+                        .requestMatchers("/api/department/**").hasRole("DEPARTMENT")
                         .anyRequest().authenticated())
                 .httpBasic(httpBasic -> httpBasic.disable()) // Disable default Basic Auth popup
                 .formLogin(form -> form.disable()) // Disable default login page

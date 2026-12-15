@@ -4,12 +4,15 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 @Table(name = "activity_logs")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor // <--- MUST HAVE THESE
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class ActivityLog {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

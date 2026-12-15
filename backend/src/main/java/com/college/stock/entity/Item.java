@@ -2,6 +2,8 @@ package com.college.stock.entity;
 
 import com.college.stock.enums.DeletionApprovalStatus;
 import com.college.stock.enums.ItemStatus;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
@@ -13,6 +15,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class Item {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

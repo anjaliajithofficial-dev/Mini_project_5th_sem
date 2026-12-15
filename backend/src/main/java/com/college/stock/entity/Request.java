@@ -1,6 +1,8 @@
 package com.college.stock.entity;
 
 import com.college.stock.enums.RequestStatus;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
@@ -13,6 +15,7 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class Request {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
