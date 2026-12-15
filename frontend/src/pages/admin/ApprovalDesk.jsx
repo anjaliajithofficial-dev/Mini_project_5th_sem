@@ -20,30 +20,30 @@ export default function ApprovalDesk() {
     useEffect(() => { load(); }, []);
 
     const decide = async (id, decision) => {
-        setBusy(true);
-        setMsg('');
-        try {
-            const req = requests.find(x => x.id === id);
-            const approvedQty = {};
-            if (decision === 'partial' && req?.items) {
-                req.items.forEach(it => {
-                    approvedQty[it.id] = Number(partial[it.id] ?? it.ietwRecommendedQty ?? 0);
-                });
-            }
-            await api.post(`/admin/requests/${id}/decision`, {
-                decision,
-                approvedQty,
-                remarks: '',
+    setBusy(true);
+    setMsg('');
+    try {
+        const req = requests.find(x => x.id === id);
+        const approvedQty = {};
+        if (decision === 'partial' && req?.items) {
+            req.items.forEach(it => {
+                approvedQty[it.id] = Number(partial[it.id] ?? it.ietwRecommendedQty ?? 0);
             });
-            setMsg('✅ Decision saved');
-            load();
-        } catch (err) {
-            console.error('decision failed:', err.response?.status, err.response?.data);
-            setMsg('❌ ' + (err.response?.data?.message || err.response?.data?.error || err.message));
-        } finally {
-            setBusy(false);
         }
-    };
+        await api.post(`/admin/requests/${id}/decision`, {
+            decision,
+            approvedQty,
+            remarks: '',
+        });
+        setMsg('✅ Decision saved');
+        load();
+    } catch (err) {
+        console.error('decision failed:', err.response?.status, err.response?.data);
+        setMsg('❌ ' + (err.response?.data?.message || err.response?.data?.error || err.message));
+    } finally {
+        setBusy(false);
+    }
+};
 
     return (
         <div>
@@ -97,11 +97,11 @@ export default function ApprovalDesk() {
                         Approve All
                     </button>
                     <button
-                        disabled={busy}
-                        onClick={() => decide(r.id, 'partial')}
-                        style={{ padding: 8, marginRight: 8, background: '#f59e0b', color: '#111', border: 0, borderRadius: 6, cursor: 'pointer' }}>
-                        Save Partial Approval
-                    </button>
+    disabled={busy}
+    onClick={() => decide(r.id, 'partial')}
+    style={{ padding: 8, marginRight: 8, background: '#f59e0b', color: '#111', border: 0, borderRadius: 6, cursor: 'pointer' }}>
+    Partial Approve
+</button>
                     <button
                         disabled={busy}
                         onClick={() => decide(r.id, 'reject')}

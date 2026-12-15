@@ -8,25 +8,33 @@ import com.college.stock.repository.*;
 import com.college.stock.security.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
 public class AllocationService {
+
     private final RequestRepository requestRepo;
     private final RequestItemRepository requestItemRepo;
     private final ItemRepository itemRepo;
+    private final DepartmentRepository deptRepo;
     private final DepartmentInventoryRepository deptInvRepo;
     private final StockService stockService;
     private final CurrentUser currentUser;
 
-    public AllocationService(RequestRepository requestRepo, RequestItemRepository requestItemRepo,
-            ItemRepository itemRepo, DepartmentInventoryRepository deptInvRepo,
-            StockService stockService, CurrentUser currentUser) {
+    public AllocationService(RequestRepository requestRepo,
+            RequestItemRepository requestItemRepo,
+            ItemRepository itemRepo,
+            DepartmentRepository deptRepo,
+            DepartmentInventoryRepository deptInvRepo,
+            StockService stockService,
+            CurrentUser currentUser) {
         this.requestRepo = requestRepo;
         this.requestItemRepo = requestItemRepo;
         this.itemRepo = itemRepo;
+        this.deptRepo = deptRepo;
         this.deptInvRepo = deptInvRepo;
         this.stockService = stockService;
         this.currentUser = currentUser;
@@ -36,6 +44,7 @@ public class AllocationService {
     public void distribute(Integer consolidatedId, AllocationDto dto) {
         Request consolidated = requestRepo.findById(consolidatedId)
                 .orElseThrow(() -> new NotFoundException("Request not found"));
+
         if (consolidated.getStatus() != RequestStatus.APPROVED_BY_GSSSR
                 && consolidated.getStatus() != RequestStatus.PARTIALLY_APPROVED_BY_GSSSR) {
             throw new InvalidRequestStateException("Not approved for distribution");
@@ -50,6 +59,7 @@ public class AllocationService {
         if (sources.isEmpty())
             throw new InvalidRequestStateException("No source requests");
 
+        // allocation: itemId -> sourceRequestId -> qty
         for (Map.Entry<Integer, Map<Integer, Integer>> e : dto.allocation().entrySet()) {
             Integer itemId = e.getKey();
             for (Request src : sources) {
@@ -66,6 +76,7 @@ public class AllocationService {
                         "Issued to " + src.getDepartment().getName(), srcItem.getId());
 
                 upsertDeptInv(src.getDepartment().getId(), itemId, qty);
+
                 srcItem.setGsssrApprovedQty(BigDecimal.valueOf(qty));
                 srcItem.setIssuedQuantity(BigDecimal.valueOf(qty));
             }
@@ -86,6 +97,9 @@ public class AllocationService {
         DepartmentInventory inv = deptInvRepo.findById(id).orElseGet(() -> {
             DepartmentInventory n = new DepartmentInventory();
             n.setId(id);
+            // REQUIRED: @MapsId needs both sides non-null
+            n.setDepartment(deptRepo.getReferenceById(deptId));
+            n.setItem(itemRepo.getReferenceById(itemId));
             n.setQuantity(BigDecimal.ZERO);
             return n;
         });

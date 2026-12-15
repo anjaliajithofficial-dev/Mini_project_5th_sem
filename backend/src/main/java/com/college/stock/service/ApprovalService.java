@@ -65,13 +65,9 @@ public class ApprovalService {
         for (RequestItem ri : req.getItems()) {
             BigDecimal approvedQty = switch (dto.decision()) {
                 case "reject" -> BigDecimal.ZERO;
-                case "partial" -> BigDecimal.valueOf(dto.approvedQty().getOrDefault(ri.getId().longValue(), 0)); // Converted
-                                                                                                                 // to
-                                                                                                                 // Long
-                                                                                                                 // for
-                                                                                                                 // the
-                                                                                                                 // Map
-                default -> ri.getIetwRecommendedQty();
+                case "partial" -> BigDecimal.valueOf(
+                        dto.approvedQty() == null ? 0 : dto.approvedQty().getOrDefault(ri.getId(), 0));
+                default -> ri.getIetwRecommendedQty(); // approve
             };
             if (approvedQty.compareTo(ri.getIetwRecommendedQty()) > 0) {
                 throw new InvalidRequestStateException("Approved qty cannot exceed IETW recommendation");
