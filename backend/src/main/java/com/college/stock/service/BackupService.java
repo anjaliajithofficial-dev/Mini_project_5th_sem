@@ -1,8 +1,0 @@
-package com.college.stock.service;
-import com.college.stock.entity.BackupLog; import com.college.stock.repository.BackupLogRepository; import org.springframework.beans.factory.annotation.Value; import org.springframework.stereotype.Service; import java.io.*; import java.nio.file.*; import java.time.*; import java.time.format.DateTimeFormatter; import java.util.*; import java.util.zip.*;
-@Service public class BackupService {
- private final BackupLogRepository logs; private final Path dir; private final Path uploads;
- public BackupService(BackupLogRepository logs,@Value("${app.backup-dir:backups}") String dir,@Value("${app.upload-dir:uploads}") String uploads){this.logs=logs;this.dir=Paths.get(dir);this.uploads=Paths.get(uploads);}
- public synchronized BackupLog create(){String stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));try{Files.createDirectories(dir);Files.createDirectories(uploads);Path zip=dir.resolve("uploads_"+stamp+".zip");try(ZipOutputStream out=new ZipOutputStream(Files.newOutputStream(zip))){Files.walk(uploads).filter(Files::isRegularFile).forEach(p->{try{out.putNextEntry(new ZipEntry(uploads.relativize(p).toString()));Files.copy(p,out);out.closeEntry();}catch(IOException e){throw new UncheckedIOException(e);}});}BackupLog log=new BackupLog();log.setFileName(zip.getFileName().toString());log.setStatus("SUCCESS");log.setDetails("Uploads archive created; configure mysqldump separately for database dumps.");return logs.save(log);}catch(Exception e){BackupLog log=new BackupLog();log.setFileName("backup_"+stamp);log.setStatus("FAILED");log.setDetails(e.getMessage());return logs.save(log);}}
- public List<BackupLog> list(){return logs.findTop100ByOrderByCreatedAtDesc();}
-}

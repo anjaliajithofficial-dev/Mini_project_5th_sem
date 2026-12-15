@@ -1,3 +1,0 @@
-package com.college.stock.controller;
-import com.college.stock.entity.BackupLog; import com.college.stock.service.BackupService; import org.springframework.security.access.prepost.PreAuthorize; import org.springframework.web.bind.annotation.*; import java.util.List;
-@RestController @RequestMapping("/api/backups") @PreAuthorize("hasRole('GSSSR')") public class BackupController { private final BackupService service; public BackupController(BackupService service){this.service=service;} @PostMapping public BackupLog create(){return service.create();} @GetMapping public List<BackupLog> list(){return service.list();} }
