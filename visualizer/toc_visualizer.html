@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TOC Visualizer — College Stock Portal</title>
+<style>
+  :root {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #102a43;
+    background: #f4f7fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 28px 0 10px; }
+  h3 { font-size: 15px; margin: 0 0 8px; color: #177d74; }
+  .sub { color: #64748b; margin: 0 0 18px; font-size: 13px; }
+  .bar {
+    background: #102a43; color: #fff; border-radius: 10px; padding: 14px 18px;
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+  }
+  .bar .label { font-size: 10px; letter-spacing: 1.3px; color: #94a9b9; }
+  .bar .state { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .bar button {
+    background: #51b7a7; color: #0d3644; border: 0; border-radius: 6px;
+    padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: 12px;
+  }
+  .diagram {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 12px; overflow-x: auto;
+  }
+  svg { display: block; margin: 0 auto; }
+  .events { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .events button {
+    padding: 9px 14px; background: #f1f5f9; border: 1px solid #cbd5e1;
+    border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .events button:hover { background: #e2e8f0; }
+  .log {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 14px 18px; max-height: 180px; overflow-y: auto; margin-bottom: 20px;
+    font-size: 13px; line-height: 1.6;
+  }
+  .log .ok { color: #15803d; }
+  .log .bad { color: #b91c1c; }
+  .grid { display: grid; gap: 14px; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 18px;
+  }
+  .card p { margin: 6px 0; font-size: 13px; line-height: 1.5; }
+  .card code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  pre {
+    background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px;
+    overflow-x: auto; font-size: 12px; line-height: 1.5; margin: 10px 0 0;
+  }
+  .badge {
+    display: inline-block; background: #e6f4f1; color: #14786f;
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px;
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+
+<h1>TOC Visualizer — College Stock Portal</h1>
+<p class="sub">
+  Deterministic Finite Automaton for the request lifecycle · live transition animation ·
+  matching Java code for every TOC concept
+</p>
+
+<div class="bar">
+  <div>
+    <div class="label">CURRENT STATE</div>
+    <div class="state" id="currentState">PENDING_IETW</div>
+  </div>
+  <button onclick="reset()">Reset to start</button>
+</div>
+
+<div class="diagram">
+  <svg id="diagram" width="960" height="460"></svg>
+</div>
+
+<div class="events" id="eventButtons"></div>
+
+<div class="log" id="log">
+  <div style="color:#94a3b8">No transitions fired yet. Click an event to move.</div>
+</div>
+
+<h2>TOC concepts in our Java project</h2>
+<div class="grid">
+
+  <div class="card">
+    <h3>1. DFA — Deterministic Finite Automaton <span class="badge">RequestStateMachine</span></h3>
+    <p><b>File:</b> <code>util/RequestStateMachine.java</code></p>
+    <p><b>Q</b> = 8 states · <b>Σ</b> = events (consolidate, approve, partial, reject, distribute…) ·
+       <b>δ</b> = transition table in an <code>EnumMap</code> · <b>q₀</b> = PENDING_IETW ·
+       <b>F</b> = ISSUED</p>
+    <p><code>validate(from, to)</code> throws <code>InvalidRequestStateException</code> for any move not in δ.</p>
+    <pre>ALLOWED.put(PENDING_IETW, EnumSet.of(CONSOLIDATED_BY_IETW, CONSOLIDATED));
+ALLOWED.put(CONSOLIDATED_BY_IETW, EnumSet.of(APPROVED_BY_GSSSR,
+                                             PARTIALLY_APPROVED_BY_GSSSR,
+                                             REJECTED_BY_GSSSR));
+ALLOWED.put(APPROVED_BY_GSSSR, EnumSet.of(ISSUED, PARTIALLY_ISSUED));
+
+public static void validate(RequestStatus from, RequestStatus to) {
+    if (!ALLOWED.getOrDefault(from, EnumSet.noneOf(RequestStatus.class)).contains(to))
+        throw new InvalidRequestStateException(from + " → " + to + " is not allowed");
+}</pre>
+    <p><b>Where it runs:</b> <code>ApprovalService.decide()</code> calls
+      <code>RequestStateMachine.validate()</code> before every status change.</p>
+  </div>
+
+  <div class="card">
+    <h3>2. Regex — Regular Language <span class="badge">ItemCodeGenerator</span></h3>
+    <p><b>File:</b> <code>util/ItemCodeGenerator.java</code></p>
+    <p>The regular expression <code>^[A-Z]{2,6}-\d{3,}$</code> defines the regular language of valid item codes
+      (e.g. <code>STA-001</code>, <code>PRINT-036</code>). Recognised by a DFA.</p>
+    <pre>private static final Pattern VALID = Pattern.compile("^[A-Z]{2,6}-\\d{3,}$");
+
+public boolean isValid(String code) {
+    return code != null && VALID.matcher(code).matches();
+}</pre>
+  </div>
+
+  <div class="card">
+    <h3>3. CFG — Context-Free Grammars &amp; Parsing <span class="badge">Jackson + Hibernate</span></h3>
+    <p><b>Files:</b> Jackson (JSON bodies), Hibernate (JPQL queries)</p>
+    <p>A <code>Request</code> with a list of <code>RequestItems</code> is nested JSON — only a
+      context-free grammar with a push-down parser can parse it. Regular expressions cannot handle nesting.
+      Jackson and Hibernate both use context-free parsers at runtime.</p>
+  </div>
+
+  <div class="card">
+    <h3>4. Computability — Decidable &amp; Terminating <span class="badge">ConsolidationService</span></h3>
+    <p><b>Files:</b> <code>ConsolidationService.java</code>, <code>AllocationService.java</code></p>
+    <p>Every loop iterates a finite collection (<code>pending</code>, <code>items</code>, <code>sourceIds</code>).
+      No infinite recursion; every algorithm is guaranteed to halt — the halting problem does not apply.</p>
+  </div>
+
+  <div class="card">
+    <h3>5. Complexity — Class P <span class="badge">AllocationUtil</span></h3>
+    <p><b>Files:</b> <code>util/AllocationUtil.java</code>, <code>ConsolidationService.java</code></p>
+    <p><b>Consolidation:</b> <code>HashMap.merge</code> → O(n) time</p>
+    <p><b>Allocation:</b> floor + sort fractions + distribute → O(n log n) — greedy largest-remainder method</p>
+    <p><b>Lookup:</b> indexed <code>findById</code> → O(log n) via B+ tree</p>
+  </div>
+
+  <div class="card">
+    <h3>6. Finite Alphabet <span class="badge">Enums</span></h3>
+    <p><b>Files:</b> <code>enums/TxnType.java</code>, <code>enums/Role.java</code>, <code>enums/UserStatus.java</code></p>
+    <p>Fixed sets of allowed values (<code>INWARD</code>, <code>OUTWARD</code>, <code>RETURN</code>,
+      <code>ADJUSTMENT</code> · <code>GSSSR</code>, <code>IETW</code>, <code>DEPARTMENT</code>) —
+      server-side enum validation enforces the alphabet.</p>
+  </div>
+
+  <div class="card">
+    <h3>7. Status Abstraction <span class="badge">VisibleStatus</span></h3>
+    <p><b>File:</b> <code>enums/VisibleStatus.java</code></p>
+    <p>Maps stored status → department-visible label (Pending / Approved / Partially Issued / Issued).
+      Departments never see <code>REJECTED_BY_GSSSR</code> — it is shown as “Pending”.</p>
+  </div>
+
+</div>
+
+<script>
+const STATES = [
+  'PENDING_IETW',
+  'CONSOLIDATED_BY_IETW',
+  'CONSOLIDATED',
+  'APPROVED_BY_GSSSR',
+  'PARTIALLY_APPROVED_BY_GSSSR',
+  'REJECTED_BY_GSSSR',
+  'ISSUED',
+  'PARTIALLY_ISSUED'
+];
+
+const TRANSITIONS = [
+  { from:'PENDING_IETW',            event:'consolidate',       to:'CONSOLIDATED_BY_IETW' },
+  { from:'PENDING_IETW',            event:'merge',             to:'CONSOLIDATED' },
+  { from:'CONSOLIDATED_BY_IETW',    event:'approve',           to:'APPROVED_BY_GSSSR' },
+  { from:'CONSOLIDATED_BY_IETW',    event:'partial',           to:'PARTIALLY_APPROVED_BY_GSSSR' },
+  { from:'CONSOLIDATED_BY_IETW',    event:'reject',            to:'REJECTED_BY_GSSSR' },
+  { from:'CONSOLIDATED',            event:'reopen',            to:'PENDING_IETW' },
+  { from:'CONSOLIDATED',            event:'issue',             to:'ISSUED' },
+  { from:'APPROVED_BY_GSSSR',       event:'distribute',        to:'ISSUED' },
+  { from:'APPROVED_BY_GSSSR',       event:'distribute-partial',to:'PARTIALLY_ISSUED' },
+  { from:'PARTIALLY_APPROVED_BY_GSSSR', event:'distribute',    to:'ISSUED' },
+  { from:'PARTIALLY_APPROVED_BY_GSSSR', event:'distribute-partial', to:'PARTIALLY_ISSUED' },
+  { from:'PARTIALLY_ISSUED',        event:'finish',            to:'ISSUED' }
+];
+
+const POS = {
+  PENDING_IETW:                { x: 80,  y: 240 },
+  CONSOLIDATED_BY_IETW:        { x: 300, y: 90  },
+  CONSOLIDATED:                { x: 300, y: 390 },
+  APPROVED_BY_GSSSR:           { x: 560, y: 40  },
+  PARTIALLY_APPROVED_BY_GSSSR: { x: 560, y: 220 },
+  REJECTED_BY_GSSSR:           { x: 560, y: 390 },
+  PARTIALLY_ISSUED:            { x: 810, y: 300 },
+  ISSUED:                      { x: 810, y: 120 }
+};
+
+const EVENTS = ['consolidate','merge','approve','partial','reject',
+                'reopen','issue','distribute','distribute-partial','finish'];
+
+let current = 'PENDING_IETW';
+let highlight = null;
+let logLines = [];
+
+const diagram = document.getElementById('diagram');
+const currentStateEl = document.getElementById('currentState');
+const logEl = document.getElementById('log');
+
+function render() {
+  const NS = 'http://www.w3.org/2000/svg';
+  diagram.innerHTML = '';
+
+  // defs (arrow markers)
+  const defs = document.createElementNS(NS, 'defs');
+  defs.innerHTML = `
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowActive" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#177d74"/>
+    </marker>
+  `;
+  diagram.appendChild(defs);
+
+  // edges
+  TRANSITIONS.forEach(t => {
+    const a = POS[t.from], b = POS[t.to];
+    const isActive = highlight && highlight.from === t.from && highlight.to === t.to;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+
+    // shorten the line so it stops at the edge of each rounded rectangle
+    const x1 = a.x + ux * 62, y1 = a.y + uy * 30;
+    const x2 = b.x - ux * 62, y2 = b.y - uy * 30;
+
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    line.setAttribute('stroke', isActive ? '#177d74' : '#cbd5e1');
+    line.setAttribute('stroke-width', isActive ? 3 : 1.4);
+    line.setAttribute('marker-end', isActive ? 'url(#arrowActive)' : 'url(#arrow)');
+    diagram.appendChild(line);
+
+    const label = document.createElementNS(NS, 'text');
+    label.setAttribute('x', (x1 + x2) / 2);
+    label.setAttribute('y', (y1 + y2) / 2 - 6);
+    label.setAttribute('font-size', 10);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('fill', isActive ? '#177d74' : '#64748b');
+    label.setAttribute('font-weight', 600);
+    label.textContent = t.event;
+    diagram.appendChild(label);
+  });
+
+  // states
+  STATES.forEach(s => {
+    const p = POS[s];
+    const isCurrent = s === current;
+    const isFinal = s === 'ISSUED';
+
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', p.x - 58);
+    rect.setAttribute('y', p.y - 26);
+    rect.setAttribute('width', 116);
+    rect.setAttribute('height', 52);
+    rect.setAttribute('rx', 12);
+    rect.setAttribute('fill', isCurrent ? '#177d74' : (isFinal ? '#e6f4f1' : '#ffffff'));
+    rect.setAttribute('stroke', isCurrent ? '#0d3644' : (isFinal ? '#15803d' : '#94a3b8'));
+    rect.setAttribute('stroke-width', isCurrent ? 3 : 1.4);
+    diagram.appendChild(rect);
+
+    if (isFinal) {
+      const inner = document.createElementNS(NS, 'rect');
+      inner.setAttribute('x', p.x - 52);
+      inner.setAttribute('y', p.y - 20);
+      inner.setAttribute('width', 104);
+      inner.setAttribute('height', 40);
+      inner.setAttribute('rx', 9);
+      inner.setAttribute('fill', 'none');
+      inner.setAttribute('stroke', '#15803d');
+      inner.setAttribute('stroke-width', 1.2);
+      diagram.appendChild(inner);
+    }
+
+    const text = document.createElementNS(NS, 'text');
+    text.setAttribute('x', p.x);
+    text.setAttribute('y', p.y + 4);
+    text.setAttribute('font-size', 9.5);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('font-weight', 700);
+    text.setAttribute('fill', isCurrent ? '#ffffff' : '#1e293b');
+    text.textContent = s.replaceAll('_', ' ');
+    diagram.appendChild(text);
+
+    if (s === 'PENDING_IETW') {
+      const start = document.createElementNS(NS, 'text');
+      start.setAttribute('x', p.x - 115);
+      start.setAttribute('y', p.y + 4);
+      start.setAttribute('font-size', 11);
+      start.setAttribute('fill', '#64748b');
+      start.setAttribute('font-weight', 600);
+      start.textContent = 'start →';
+      diagram.appendChild(start);
+    }
+  });
+
+  currentStateEl.textContent = current;
+}
+
+function fire(event) {
+  const t = TRANSITIONS.find(x => x.from === current && x.event === event);
+  if (!t) {
+    logLines.push({ ok: false, text: `✗ ${current} ─(${event})→ INVALID (rejected by RequestStateMachine)` });
+    renderLog();
+    return;
+  }
+  highlight = { from: t.from, to: t.to };
+  current = t.to;
+  logLines.push({ ok: true, text: `✓ ${t.from} ─(${event})→ ${t.to}` });
+  render();
+  renderLog();
+  setTimeout(() => {
+    highlight = null;
+    render();
+  }, 900);
+}
+
+function reset() {
+  current = 'PENDING_IETW';
+  highlight = null;
+  logLines = [];
+  render();
+  renderLog();
+}
+
+function renderLog() {
+  if (!logLines.length) {
+    logEl.innerHTML = '<div style="color:#94a3b8">No transitions fired yet. Click an event to move.</div>';
+    return;
+  }
+  logEl.innerHTML = logLines
+    .map(l => `<div class="${l.ok ? 'ok' : 'bad'}">${l.text}</div>`)
+    .join('');
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// build event buttons
+const btnWrap = document.getElementById('eventButtons');
+EVENTS.forEach(ev => {
+  const b = document.createElement('button');
+  b.textContent = ev;
+  b.onclick = () => fire(ev);
+  btnWrap.appendChild(b);
+});
+
+render();
+renderLog();
+</script>
+</body>
+</html>
