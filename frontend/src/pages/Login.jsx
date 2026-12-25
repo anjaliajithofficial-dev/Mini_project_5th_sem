@@ -6,13 +6,17 @@ export default function Login() {
     const { login } = useAuth();
     const nav = useNavigate();
     const [email, setEmail] = useState('');
-const [password, setPassword] = useState('');
+    const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
     const submit = async (e) => {
         e.preventDefault();
         setError('');
+        if (!email || !password) {
+            setError('Please enter email and password');
+            return;
+        }
         setBusy(true);
         try {
             await login(email, password);
@@ -34,28 +38,45 @@ const [password, setPassword] = useState('');
                 <p style={{ margin: '0 0 24px', color: '#64748b', fontSize: 13 }}>
                     Sign in to continue
                 </p>
+
                 {error && <div style={{ background: '#fee', color: '#b91c1c',
                     padding: 10, borderRadius: 6, marginBottom: 14, fontSize: 13 }}>
                     {error}
                 </div>}
+
                 <label style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 6 }}>
                     Email
                 </label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                       required style={{ width: '100%', padding: 10, marginBottom: 14,
-                        border: '1px solid #cbd5e1', borderRadius: 6 }} />
+                <input
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    onInput={e => setEmail(e.target.value)}
+                    autoComplete="off"
+                    style={{ width: '100%', padding: 10, marginBottom: 14,
+                        border: '1px solid #cbd5e1', borderRadius: 6 }}
+                />
+
                 <label style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 6 }}>
                     Password
                 </label>
-                <input type="password" value={password} onChange={e => setPassword(e.target.value)}
-                       required style={{ width: '100%', padding: 10, marginBottom: 18,
-                        border: '1px solid #cbd5e1', borderRadius: 6 }} />
+                <input
+                    type="password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    onInput={e => setPassword(e.target.value)}
+                    autoComplete="new-password"
+                    style={{ width: '100%', padding: 10, marginBottom: 18,
+                        border: '1px solid #cbd5e1', borderRadius: 6 }}
+                />
+
                 <button type="submit" disabled={busy}
                         style={{ width: '100%', padding: 11, background: '#177d74',
                             color: '#fff', border: 0, borderRadius: 6, cursor: 'pointer',
                             fontWeight: 600 }}>
                     {busy ? 'Signing in…' : 'Sign In'}
                 </button>
+
                 <p style={{ marginTop: 16, fontSize: 11, color: '#94a3b8' }}>
                     Demo: gsssr@college.test · ietw@college.test · cse@college.test / password
                 </p>
