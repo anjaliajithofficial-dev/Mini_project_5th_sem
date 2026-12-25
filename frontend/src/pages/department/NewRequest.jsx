@@ -62,58 +62,81 @@ export default function NewRequest() {
             <h1>New Request</h1>
 
             <form
-                onSubmit={addLine}
-                style={{ background: '#fff', padding: 20, borderRadius: 10, maxWidth: 700, marginBottom: 20 }}
-            >
-                <label style={{ display: 'block', marginBottom: 12 }}>
-                    Purpose
-                    <input
-                        value={purpose}
-                        onChange={e => setPurpose(e.target.value)}
-                        required
-                        style={{ width: '100%', padding: 8, marginTop: 6, border: '1px solid #cbd5e1', borderRadius: 6 }}
-                    />
-                </label>
+    onSubmit={addLine}
+    style={{
+        background: '#fff',
+        padding: 20,
+        borderRadius: 10,
+        maxWidth: 920,
+        marginBottom: 20,
+    }}
+>
+    <label style={{ display: 'block', marginBottom: 12 }}>
+        Purpose
+        <input
+            value={purpose}
+            onChange={e => setPurpose(e.target.value)}
+            required
+            style={{
+                width: '100%',
+                padding: 8,
+                marginTop: 6,
+                border: '1px solid #cbd5e1',
+                borderRadius: 6,
+            }}
+        />
+    </label>
 
-                <div style={{ display: 'flex', gap: 12, marginBottom: 0, alignItems: 'center' }}>
-                    <select
-                        value={itemId}
-                        onChange={e => setItemId(e.target.value)}
-                        required
-                        style={{ flex: 2, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    >
-                        <option value="">Select item…</option>
-                        {items.map(i => (
-                            <option key={i.id} value={i.id}>
-                                {i.itemName} ({i.itemCode})
-                            </option>
-                        ))}
-                    </select>
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <select
+            value={itemId}
+            onChange={e => setItemId(e.target.value)}
+            required
+            style={{ flex: 2, minWidth: 0, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
+        >
+            <option value="">Select item…</option>
+            {items.map(i => (
+                <option key={i.id} value={i.id}>
+                    {i.itemName} ({i.itemCode})
+                </option>
+            ))}
+        </select>
 
-                    <input
-                        type="number"
-                        min="1"
-                        value={qty}
-                        onChange={e => setQty(e.target.value)}
-                        style={{ width: 90, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
+        <input
+            type="number"
+            min="1"
+            value={qty}
+            onChange={e => setQty(e.target.value)}
+            style={{ width: 90, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
+        />
 
-                    <input
-                        placeholder="Justification"
-                        value={just}
-                        onChange={e => setJust(e.target.value)}
-                        style={{ flex: 1, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
+        <input
+            placeholder="Justification"
+            value={just}
+            onChange={e => setJust(e.target.value)}
+            style={{ flex: 1, minWidth: 0, padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
+        />
 
-                    <button
-                        type="submit"
-                        disabled={!itemId}
-                        style={{ ...tealButton, opacity: itemId ? 1 : 0.55 }}
-                    >
-                        + Add
-                    </button>
-                </div>
-            </form>
+        <button
+            type="submit"
+            disabled={!itemId}
+            style={{
+                padding: '10px 16px',
+                background: '#177d74',
+                color: '#fff',
+                border: 0,
+                borderRadius: 6,
+                cursor: 'pointer',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                opacity: itemId ? 1 : 0.55,
+            }}
+        >
+            + Add
+        </button>
+    </div>
+</form>
 
             {lines.length > 0 && (
                 <div style={{ background: '#fff', padding: 20, borderRadius: 10, marginBottom: 16 }}>
