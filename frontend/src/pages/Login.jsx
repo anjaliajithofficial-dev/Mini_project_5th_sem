@@ -5,8 +5,8 @@ import { useAuth } from '../context/AuthContext';
 export default function Login() {
     const { login } = useAuth();
     const nav = useNavigate();
-    const [email, setEmail] = useState('gsssr@college.test');
-    const [password, setPassword] = useState('password');
+    const [email, setEmail] = useState('');
+const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
